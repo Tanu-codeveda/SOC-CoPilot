@@ -105,3 +105,20 @@ def test_apply_capacity_aware_triage():
 
     assert "triage_decision" in result.columns
     assert len(result) == 3
+
+def test_calculate_risk_score_without_optional_columns():
+    df = pd.DataFrame({
+        "alert_id": [1, 2, 3, 4, 5],
+        "event_type": ["Normal", "Normal", "DoS", "Exploits", "Normal"],
+        "label": [0, 0, 1, 1, 0],
+        "anomaly_score": [0.05, 0.11, 0.68, 0.93, 0.09],
+    })
+
+    result = calculate_risk_score(df)
+
+    assert "risk_score" in result.columns
+    assert result["risk_score"].between(0, 100).all()
+
+    result = assign_risk_level(result)
+
+    assert "risk_level" in result.columns
