@@ -1,8 +1,10 @@
 import pandas as pd
+import pytest
 
 from src.detection.anomaly_detector import (
     train_anomaly_detector,
     predict_anomalies,
+    calculate_anomaly_score,
 )
 
 
@@ -50,3 +52,22 @@ def test_output_row_count():
     result = predict_anomalies(model, df)
 
     assert len(result) == len(df)
+
+
+def test_calculate_anomaly_score():
+    df = create_sample_data()
+
+    model = train_anomaly_detector(df)
+    result = calculate_anomaly_score(model, df)
+
+    assert "anomaly_score" in result.columns
+    assert len(result) == len(df)
+
+
+def test_non_numeric_feature_raises_error():
+    df = create_sample_data()
+
+    df["bad_feature"] = ["a", "b", "c", "d", "e"]
+
+    with pytest.raises(ValueError):
+        train_anomaly_detector(df)

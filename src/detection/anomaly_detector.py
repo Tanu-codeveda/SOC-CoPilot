@@ -27,7 +27,7 @@ METADATA_COLUMNS = [
 
 def get_feature_columns(df: pd.DataFrame) -> list:
     """
-    Identify the columns that should be given to the ML model.
+    Identify columns that should be used as ML model features.
 
     Metadata columns such as alert_id, event_type and label
     are excluded.
@@ -52,32 +52,17 @@ def train_anomaly_detector(
 ) -> IsolationForest:
     """
     Train an Isolation Forest anomaly detection model.
-
-    Parameters:
-        df:
-            Preprocessed training DataFrame.
-
-        contamination:
-            Expected proportion of anomalies.
-            "auto" lets Isolation Forest determine the threshold.
-
-        n_estimators:
-            Number of trees in the forest.
-
-        random_state:
-            Makes the result reproducible.
-
-    Returns:
-        Trained IsolationForest model.
     """
 
     feature_columns = get_feature_columns(df)
 
     X = df[feature_columns]
 
-    # Make sure all model features are numeric
-    if not all(pd.api.types.is_numeric_dtype(X[column])
-               for column in feature_columns):
+    # All model features must be numeric
+    if not all(
+        pd.api.types.is_numeric_dtype(X[column])
+        for column in feature_columns
+    ):
         raise ValueError("All model features must be numeric.")
 
     model = IsolationForest(
@@ -98,25 +83,23 @@ def predict_anomalies(
     """
     Predict whether each security event is normal or anomalous.
 
-    Isolation Forest prediction:
+    Isolation Forest:
         1  -> normal / inlier
        -1  -> anomaly / outlier
 
-    Returns a copy of the input DataFrame with
-    an additional anomaly_prediction column.
+    Higher anomaly_score means more anomalous.
     """
 
     feature_columns = get_feature_columns(df)
-
     X = df[feature_columns]
 
     predictions = model.predict(X)
+    anomaly_scores = -model.decision_function(X)
 
     result = df.copy()
 
-    result["anomaly_prediction"] = model.predict(X)
-
-    result["anomaly_score"] = -model.decision_function(X)
+    result["anomaly_prediction"] = predictions
+    result["anomaly_score"] = anomaly_scores
 
     return result
 
@@ -129,19 +112,14 @@ def calculate_anomaly_score(
     Calculate an anomaly score for every security event.
 
     Higher anomaly_score = more anomalous.
-
-    This is created by reversing sklearn's decision_function
-    convention, where lower values indicate more abnormal data.
     """
 
     feature_columns = get_feature_columns(df)
-
     X = df[feature_columns]
 
     anomaly_scores = -model.decision_function(X)
 
     result = df.copy()
-
     result["anomaly_score"] = anomaly_scores
 
     return result
@@ -160,13 +138,7 @@ def detect_anomalies(
         - anomaly score
     """
 
-    result = predict_anomalies(model, df)
-
-    result["anomaly_score"] = (
-        -model.decision_function(df[get_feature_columns(df)])
-    )
-
-    return result
+    return predict_anomalies(model, df)
 
 
 if __name__ == "__main__":
