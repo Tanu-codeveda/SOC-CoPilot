@@ -1,64 +1,223 @@
 ﻿# Member 2 — Anomaly Detection
 
 ## Responsibility
-Member 2 is strictly responsible for baseline unsupervised anomaly detection. The module evaluates preprocessed network security events and determines whether their behavioral feature distributions represent abnormal security outliers. Member 2 answers one concrete operational question: *"Does this security event look unusual?"* Member 2 does NOT perform risk scoring or final SOC triage actions.
+
+Member 2 is responsible for baseline and comparative unsupervised anomaly
+detection. The module evaluates preprocessed network security events and
+determines whether their behavioral feature distributions represent
+abnormal security outliers.
+
+Member 2 answers one concrete operational question:
+
+*"Does this security event look unusual?"*
+
+Member 2 does NOT perform risk scoring or final SOC triage actions.
+
+---
+
+# Review 2 — Baseline Anomaly Detection
 
 ## Existing Work Reused
-Reused the Isolation Forest anomaly detector logic developed in PR #2 (`feature/member2-detection`):
+
+The Isolation Forest anomaly detector logic developed in PR #2
+(`feature/member2-detection`) is reused as the baseline:
+
 - `train_anomaly_detector()`: scikit-learn `IsolationForest` estimator fitting.
-- `predict_anomalies()` and `calculate_anomaly_score()`: score calculation via reversed decision function (`-model.decision_function(X)`).
-- Metadata exclusion utility (`get_feature_columns()`).
+- `predict_anomalies()`: generates anomaly predictions and anomaly scores.
+- `calculate_anomaly_score()`: calculates anomaly scores using the reversed
+  decision function.
+- `get_feature_columns()`: excludes metadata columns from model features.
 
-## Changes Made
-- **Clean Separation of Concerns**: Ensured that risk scoring and SOC triage logic are completely separated from the anomaly detection module.
-- **Robust Path & Import Handling**: Added dynamic `sys.path` project root inclusion so the module runs standalone via `python src/detection/anomaly_detector.py` or as an imported package.
-- **Standardized Output Contract**: Output DataFrame retains all original event information while appending `anomaly_prediction` (1 for inlier, -1 for outlier) and continuous `anomaly_score`.
-- **Test Relocation & Consolidation**: Moved tests into the centralized `tests/test_detection.py` suite.
+## Review 2 Output
 
-## Files/Modules
-- `src/detection/anomaly_detector.py`: Main anomaly detection implementation.
-- `tests/test_detection.py`: Unit test suite verifying model training, scoring conventions, and metadata exclusion.
+The anomaly detector produces:
 
-## Inputs
-- Preprocessed pandas DataFrame from Member 1 (`src/preprocessing/preprocess.py`) containing `alert_id`, `event_type`, `label`, and 42 scaled numeric feature columns.
+- `anomaly_prediction`
+  - `1` = normal / inlier
+  - `-1` = anomalous / outlier
 
-## Outputs
-- DataFrame containing:
-  - All original metadata and feature columns.
-  - `anomaly_prediction`: Categorical prediction (1 = normal inlier, -1 = abnormal outlier).
-  - `anomaly_score`: Continuous float where higher values indicate greater anomaly.
+- `anomaly_score`
+  - Continuous score.
+  - Higher value represents a more anomalous event.
 
-## How It Connects to the Pipeline
-Downstream consumer is Member 3 (`src/triage/risk_scoring.py`). Member 3 ingests the continuous `anomaly_score` and normalizes it to serve as the statistical anomaly component of the composite risk calculation.
+The anomaly score is calculated as:
 
-## How to Run
-```bash
-# Run anomaly detector standalone:
+```python
+-model.decision_function(X)
+
+# Review 3 — Alternative Anomaly Detection
+
+## Objective
+
+Review 3 extends the anomaly detection module by comparing the existing Isolation Forest baseline with an alternative unsupervised anomaly detection algorithm: **Local Outlier Factor (LOF)**.
+
+The purpose of this comparison is to investigate whether a different unsupervised algorithm identifies a different set or number of anomalous security events.
+
+## Algorithms Compared
+
+### 1. Isolation Forest
+
+Isolation Forest is the existing baseline anomaly detection model.
+
+It identifies unusual observations by isolating data points through random feature-based partitions.
+
+The project continues to use Isolation Forest as the primary baseline model for the main pipeline.
+
+### 2. Local Outlier Factor (LOF)
+
+Local Outlier Factor is used as an alternative unsupervised anomaly detection algorithm.
+
+LOF evaluates how unusual a data point is relative to the density of its local neighborhood.
+
+In this implementation:
+
+- `1` = normal
+- `-1` = anomaly
+
+The LOF score is reversed from `negative_outlier_factor_` so that a higher `lof_score` represents a more anomalous observation.
+
+## Review 3 Files
+
+### Main comparison module
+
+```text
+src/detection/model_comparison.py
+
+## Review 3 Files
+
+### Main Comparison Module
+
+This module provides:
+
+- `run_isolation_forest()`
+- `run_local_outlier_factor()`
+- `compare_anomaly_models()`
+
+### Test Module
+
+```text
+tests/test_model_comparison.py
+
+Preprocessed Security Events
+            |
+            +----------------------+
+            |                      |
+            v                      v
+   Isolation Forest             LOF
+            |                      |
+            v                      v
+ anomaly_prediction        lof_prediction
+ anomaly_score             lof_score
+            |                      |
+            +----------+-----------+
+                       |
+                       v
+              Anomaly Count
+                 Comparison
+
+The comparison module is intentionally kept separate from the main SOC-CoPilot pipeline.
+The main pipeline continues to use Isolation Forest as the baseline anomaly detector.
+Comparison Output
+compare_anomaly_models() returns a dictionary containing:
+isolation_forest
+local_outlier_factor
+comparison
+The comparison DataFrame contains:
+Column
+Description
+model
+Name of the anomaly detection model
+anomaly_count
+Number of events classified as anomalies
+total_events
+Total number of events evaluated
+Example Structure
+model                    anomaly_count    total_events
+Isolation Forest         ...
+Local Outlier Factor     ...
+How Review 3 Connects to the Project
+The comparison is an additional research/evaluation component.
+The main SOC-CoPilot pipeline remains:
+Preprocessing
+      ↓
+Isolation Forest
+      ↓
+Anomaly Score
+      ↓
+Risk Scoring
+      ↓
+SOC State / Capacity
+      ↓
+Capacity-Aware Triage
+      ↓
+Evaluation
+LOF is currently used as an alternative model for comparison and does not replace the Isolation Forest output used by the main pipeline.
+How It Connects to the Pipeline
+The downstream consumer of the baseline anomaly score is Member 3:
+src/triage/risk_scoring.py
+Member 3 uses the continuous anomaly_score generated by the anomaly detection stage as the statistical anomaly component of the composite risk calculation.
+The Review 3 LOF comparison is kept separate so that the main pipeline output remains unchanged.  
+
+How to Run
+Run the baseline anomaly detector
 python src/detection/anomaly_detector.py
-```
-
-## Tests
-Unit tests are located in `tests/test_detection.py`.
-```bash
+Run the model comparison
+The comparison functions are provided by:
+src/detection/model_comparison.py
+The module can be imported and used through:
+from src.detection.model_comparison import compare_anomaly_models
+Tests
+Baseline anomaly detection tests
+Run:
 python -m pytest tests/test_detection.py -v
-```
-Tests verify:
-- Accurate filtering of metadata columns from model features.
-- Successful training of the Isolation Forest estimator.
-- Correct generation of `anomaly_prediction` (subset of {1, -1}) and `anomaly_score`.
-- Preservation of input row count and indices.
+These tests verify:
+Metadata columns are excluded from model features.
+Isolation Forest training works correctly.
+anomaly_prediction contains valid values.
+anomaly_score is generated.
+Input row count is preserved.
+Review 3 comparison tests
+Run:
+python -m pytest tests/test_model_comparison.py -v
+The Review 3 tests verify:
+Isolation Forest output.
+Isolation Forest prediction values.
+LOF output.
+LOF prediction values.
+Both models can be compared.
+The comparison table is generated.
+Row count is preserved for both models.
+Current Review 3 test result:
+7 passed
+Assumptions
+Input features are numerical and preprocessed.
+Metadata columns are excluded from model training.
+Isolation Forest uses contamination="auto" by default.
+LOF uses contamination="auto" by default.
+LOF uses n_neighbors=5 by default.
+The models are used as unsupervised anomaly detection approaches.
+Current Limitations
+Isolation Forest and LOF are unsupervised point-in-time anomaly detection approaches and do not model sequential time-series behavior.
+The current Review 3 comparison focuses on anomaly counts rather than a full accuracy comparison.
+Hyperparameters such as n_estimators, contamination, and n_neighbors have not been optimized through systematic validation.
+LOF is currently an alternative comparison model and is not used to replace the main Isolation Forest pipeline.
+Review 2 Status
+COMPLETED
+Baseline Isolation Forest integrated.
+Standalone execution verified.
+Anomaly prediction and scoring implemented.
+Review 2 unit tests passed.
+Review 3 Status
+COMPLETED
+Alternative anomaly detection model added using Local Outlier Factor.
+Isolation Forest and LOF comparison module implemented.
+Comparison table implemented using anomaly counts.
+Review 3 unit tests implemented.
+7/7 Review 3 tests passing.
+Future Work
+Possible future improvements include:
+Compare additional anomaly detection approaches such as One-Class SVM and Autoencoders.
+Calibrate contamination thresholds using validation data.
+Compare models using precision, recall and F1-score against available labels.
+Investigate whether an alternative model provides better anomaly detection performance for the project dataset.
 
-## Assumptions
-- Contamination parameter defaults to `"auto"`.
-- Features passed to `IsolationForest` are numerical and pre-scaled.
-
-## Current Limitations
-- Isolation Forest is an unsupervised point-in-time baseline model; it does not model sequential time-series patterns.
-- Hyperparameters (`n_estimators`, `contamination`) are baseline defaults and not yet optimized via cross-validation.
-
-## Review 2 Status
-- **COMPLETED**: Baseline Isolation Forest model integrated, standalone execution verified, 4/4 unit tests passing.
-
-## Deferred Work for Review 3
-- Comparison with alternative anomaly detection algorithms (e.g. Local Outlier Factor / One-Class SVM / Autoencoders).
-- Contamination threshold calibration against validation subsets.
