@@ -26,7 +26,7 @@ def calculate_capacity_pressure(
     """
     Calculate how much pressure the SOC is currently under.
 
-    Returns a value between 0 and 1.
+    Returns a normalized pressure value between 0 and 1.
     0 = low pressure
     1 = very high pressure
     """
@@ -68,10 +68,10 @@ def triage_alert(
         1.0 = maximum workload
 
     Decisions:
-        High risk   -> Escalate
-        Medium risk + high pressure -> Defer
-        Medium risk + low pressure  -> Escalate
-        Low risk    -> Low Priority
+        High-risk alerts -> Escalate
+        Medium-risk alerts + high SOC pressure -> Defer
+        Medium-risk alerts + low SOC pressure -> Escalate
+        Low-risk alerts -> Low Priority
     """
 
     if not 0 <= risk_score <= 100:
@@ -110,7 +110,17 @@ def apply_capacity_aware_triage(
 ) -> pd.DataFrame:
     """
     Apply capacity-aware triage to all alerts in a DataFrame.
-    """
+
+    The triage decision combines:
+        - Alert risk score
+        - Current SOC queue size
+        - Available analysts
+        - Analyst workload
+        - Investigation capacity
+
+The purpose is to prioritize alerts while considering
+the current operating capacity of the SOC.
+"""
 
     if "risk_score" not in df.columns:
         raise ValueError("Required column missing: risk_score")
