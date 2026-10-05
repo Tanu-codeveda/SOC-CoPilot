@@ -38,9 +38,9 @@ def test_assign_risk_level():
     result = assign_risk_level(df)
 
     assert list(result["risk_level"]) == [
-        "Low",
-        "Medium",
-        "High",
+        "LOW",
+        "HIGH",
+        "CRITICAL",
     ]
 
 
