@@ -19,11 +19,11 @@ Member 2 is responsible for unsupervised anomaly detection and empirical benchma
 ## Files & Modules
 - `src/detection/anomaly_detector.py`: Primary Isolation Forest trainer and predictor.
 - `src/detection/model_comparison.py`: Model comparison suite running IF vs LOF.
-- `tests/test_detection.py`: Unit tests for Isolation Forest (4 tests).
-- `tests/test_model_comparison.py`: Unit tests for model comparison suite (4 tests).
+- `tests/test_detection.py`: Unit tests for Isolation Forest (5 tests).
+- `tests/test_model_comparison.py`: Unit tests for model comparison suite (5 tests).
 
 ## Verification
 ```bash
 python -m pytest tests/test_detection.py tests/test_model_comparison.py -v
 ```
-All 8 unit tests pass.
+All 10 unit tests pass.

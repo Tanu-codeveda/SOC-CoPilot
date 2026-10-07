@@ -21,8 +21,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.preprocessing.preprocess import load_and_preprocess_data
-from src.detection.anomaly_detector import train_anomaly_detector, detect_anomalies
+from src.detection.anomaly_detector import (
+    train_anomaly_detector,
+    detect_anomalies,
+    DEFAULT_CONTAMINATION,
+    DEFAULT_N_ESTIMATORS,
+    DEFAULT_RANDOM_STATE,
+)
 from src.detection.model_comparison import compare_anomaly_models
 from src.triage.risk_scoring import score_and_classify_risk
 from src.soc.soc_state import SOCState, calculate_capacity_pressure, get_scenario, get_all_scenarios
@@ -47,10 +52,20 @@ st.caption("Final Review 3 Prototype | Academic Research Exhibition | Capacity-A
 @st.cache_data
 def get_pipeline_artifacts():
     raw_preprocessed = load_and_preprocess_data()
-    model = train_anomaly_detector(raw_preprocessed, random_state=42)
+    model = train_anomaly_detector(
+        raw_preprocessed,
+        contamination=DEFAULT_CONTAMINATION,
+        n_estimators=DEFAULT_N_ESTIMATORS,
+        random_state=DEFAULT_RANDOM_STATE,
+    )
     detected = detect_anomalies(model, raw_preprocessed)
     scored = score_and_classify_risk(detected, auto_enrich_simulated=True)
-    comp_res = compare_anomaly_models(raw_preprocessed, contamination=0.15, random_state=42)
+    comp_res = compare_anomaly_models(
+        raw_preprocessed,
+        contamination=DEFAULT_CONTAMINATION,
+        n_estimators=DEFAULT_N_ESTIMATORS,
+        random_state=DEFAULT_RANDOM_STATE,
+    )
     return {
         "preprocessed": raw_preprocessed,
         "detected": detected,
@@ -203,11 +218,15 @@ with tab3:
     )
 
 with tab4:
-    st.subheader("Medium-Risk Deferral Threshold Sensitivity Analysis")
+    st.subheader("Robustness & Deferral Threshold Sensitivity Analysis")
     st.markdown(
         r"""
-        This analysis evaluates system behavior across varying capacity pressure thresholds ($\theta \in [0.30, 0.90]$).
-        Under higher thresholds, medium-risk alerts require higher operational stress before deferral activates.
+        This analysis evaluates medium-risk alert deferral across candidate capacity pressure thresholds ($\theta \in [0.50, 1.00]$).
+        - **Robustness Plateau ($\theta \le \text{pressure}$):** When the deferral threshold is set below or equal to current SOC pressure,
+          medium-risk alerts defer reliably, consistently delivering 90.0% active escalation reduction under high workload.
+        - **Boundary Transition ($\theta > \text{pressure}$):** When the threshold exceeds current pressure, deferral deactivates,
+          reverting to baseline escalation volume (all medium alerts escalated).
+        - **Security Invariant:** High and Critical risk coverage remains strictly 100.0% across all tested thresholds.
         """
     )
     sens_df = run_threshold_sensitivity_analysis(scored_alerts, soc_state=current_soc)

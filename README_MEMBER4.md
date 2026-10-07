@@ -17,17 +17,17 @@ Member 4 owns the core decision policy and multi-scenario evaluation architectur
    - `calculate_high_risk_coverage()` & `calculate_critical_risk_coverage()`: Verifying zero missed severe alerts.
    - Ground truth classification metrics (Precision, Recall, F1, FPR).
    - Multi-scenario comparative evaluation (`evaluate_all_scenarios()`).
-3. **Threshold Sensitivity Analysis**:
-   - `run_threshold_sensitivity_analysis()`: Evaluates how varying medium-risk pressure thresholds from 0.30 to 0.90 impacts escalation volumes and coverage.
+3. **Robustness & Threshold Sensitivity Analysis**:
+   - `run_threshold_sensitivity_analysis()`: Evaluates how varying medium-risk pressure thresholds from 0.50 to 1.00 impacts active escalation reduction, identifying the robustness plateau ($\theta \le 0.90$) and boundary transition ($\theta > 0.90$).
 
 ## Files & Modules
 - `src/triage/triage_engine.py`: Canonical triage policy, baseline triage, and explainable reason generator.
 - `src/evaluation/evaluate.py`: Multi-scenario comparative evaluation and sensitivity analysis.
 - `tests/test_triage.py`: 10 automated unit tests verifying actions, invariants, and baseline comparisons.
-- `tests/test_evaluation.py`: 7 automated unit tests verifying metrics, ground truth, coverage, and sensitivity.
+- `tests/test_evaluation.py`: 8 automated unit tests verifying metrics, ground truth, coverage, and sensitivity.
 
 ## Verification
 ```bash
 python -m pytest tests/test_triage.py tests/test_evaluation.py -v
 ```
-All 17 unit tests pass.
+All 18 unit tests pass.

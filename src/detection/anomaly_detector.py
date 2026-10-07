@@ -1,4 +1,4 @@
-﻿"""
+"""
 anomaly_detector.py
 Member 2: Anomaly Detection Module
 SOC-CoPilot — Capacity-Aware Adaptive Threat Triage
@@ -34,6 +34,15 @@ METADATA_COLUMNS = [
 ]
 
 
+# Canonical Isolation Forest Configuration for Review 3
+# - contamination=0.15: Reflects expected 15% baseline anomalous outlier rate in network telemetry.
+# - n_estimators=100: Standard ensemble size ensuring stable isolation tree depth.
+# - random_state=42: Fixed seed guaranteeing exact deterministic reproducibility.
+DEFAULT_CONTAMINATION: float = 0.15
+DEFAULT_N_ESTIMATORS: int = 100
+DEFAULT_RANDOM_STATE: int = 42
+
+
 def get_feature_columns(df: pd.DataFrame) -> List[str]:
     """
     Extract the numeric feature columns to supply to the ML model,
@@ -52,18 +61,18 @@ def get_feature_columns(df: pd.DataFrame) -> List[str]:
 
 def train_anomaly_detector(
     df: pd.DataFrame,
-    contamination: Union[str, float] = "auto",
-    n_estimators: int = 100,
-    random_state: int = 42
+    contamination: Union[str, float] = DEFAULT_CONTAMINATION,
+    n_estimators: int = DEFAULT_N_ESTIMATORS,
+    random_state: int = DEFAULT_RANDOM_STATE,
 ) -> IsolationForest:
     """
     Train an Isolation Forest anomaly detection model on preprocessed security events.
 
     Args:
         df: Preprocessed DataFrame containing feature columns.
-        contamination: Expected anomaly ratio or "auto".
-        n_estimators: Number of decision trees in the forest.
-        random_state: Random seed for reproducibility.
+        contamination: Expected anomaly ratio (default: 0.15).
+        n_estimators: Number of decision trees in the forest (default: 100).
+        random_state: Random seed for reproducibility (default: 42).
 
     Returns:
         Fitted IsolationForest model.

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Unit tests for Member 2: Model Comparison Module (Review 3 Finalized)
 Run with: pytest tests/test_model_comparison.py -v
 """
@@ -61,3 +61,14 @@ def test_model_comparison_preserves_row_count(sample_detection_data):
     comp = compare_anomaly_models(sample_detection_data, contamination=0.25, n_neighbors=3)
     assert len(comp["isolation_forest_df"]) == len(sample_detection_data)
     assert len(comp["lof_df"]) == len(sample_detection_data)
+
+
+def test_model_comparison_defaults(sample_detection_data):
+    comp = compare_anomaly_models(sample_detection_data)
+    table = comp["comparison_table"]
+    assert len(table) == 2
+    # Verify both models were evaluated
+    models = list(table["model"])
+    assert "Isolation Forest (Baseline)" in models[0]
+    assert "Local Outlier Factor (Alternative)" in models[1]
+

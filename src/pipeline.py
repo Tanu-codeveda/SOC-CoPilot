@@ -27,7 +27,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.preprocessing.preprocess import load_and_preprocess_data, DEFAULT_SAMPLE_PATH
-from src.detection.anomaly_detector import train_anomaly_detector, detect_anomalies
+from src.detection.anomaly_detector import (
+    train_anomaly_detector,
+    detect_anomalies,
+    DEFAULT_CONTAMINATION,
+    DEFAULT_N_ESTIMATORS,
+    DEFAULT_RANDOM_STATE,
+)
 from src.detection.model_comparison import compare_anomaly_models
 from src.triage.risk_scoring import score_and_classify_risk
 from src.soc.soc_state import get_all_scenarios
@@ -71,14 +77,24 @@ def run_pipeline(
 
     # 2. ANOMALY DETECTION (ISOLATION FOREST BASELINE)
     print("\n[Stage 2/7] Running Isolation Forest anomaly detection...")
-    model = train_anomaly_detector(preprocessed_df, random_state=42)
+    model = train_anomaly_detector(
+        preprocessed_df,
+        contamination=DEFAULT_CONTAMINATION,
+        n_estimators=DEFAULT_N_ESTIMATORS,
+        random_state=DEFAULT_RANDOM_STATE,
+    )
     detected_df = detect_anomalies(model, preprocessed_df)
     anom_count = int((detected_df["anomaly_prediction"] == -1).sum())
-    print(f" -> Identified {anom_count}/{len(detected_df)} events as anomalous outliers.")
+    print(f" -> Identified {anom_count}/{len(detected_df)} events as anomalous outliers ({anom_count / len(detected_df):.1%}).")
 
     # 3. ANOMALY MODEL COMPARISON (IF vs LOF)
     print("\n[Stage 3/7] Comparing anomaly models (Isolation Forest vs Local Outlier Factor)...")
-    comp_result = compare_anomaly_models(preprocessed_df, contamination=0.15, random_state=42)
+    comp_result = compare_anomaly_models(
+        preprocessed_df,
+        contamination=DEFAULT_CONTAMINATION,
+        n_estimators=DEFAULT_N_ESTIMATORS,
+        random_state=DEFAULT_RANDOM_STATE,
+    )
     model_comp_df = comp_result["comparison_table"]
     print(" -> Model Comparison Summary:")
     for _, row in model_comp_df.iterrows():

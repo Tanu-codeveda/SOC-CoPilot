@@ -21,7 +21,13 @@ if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
 from src.preprocessing.preprocess import load_and_preprocess_data
-from src.detection.anomaly_detector import train_anomaly_detector, detect_anomalies
+from src.detection.anomaly_detector import (
+    train_anomaly_detector,
+    detect_anomalies,
+    DEFAULT_CONTAMINATION,
+    DEFAULT_N_ESTIMATORS,
+    DEFAULT_RANDOM_STATE,
+)
 from src.detection.model_comparison import compare_anomaly_models
 from src.triage.risk_scoring import score_and_classify_risk
 from src.soc.soc_state import get_scenario, get_all_scenarios, calculate_capacity_pressure
@@ -40,16 +46,26 @@ def main():
     print(f"    Loaded {len(df)} standardized security events with {df.shape[1]} features.")
 
     print("\n[+] 2. Anomaly Model Comparison (Isolation Forest vs Local Outlier Factor)...")
-    comp_result = compare_anomaly_models(df, contamination=0.15, random_state=42)
+    comp_result = compare_anomaly_models(
+        df,
+        contamination=DEFAULT_CONTAMINATION,
+        n_estimators=DEFAULT_N_ESTIMATORS,
+        random_state=DEFAULT_RANDOM_STATE,
+    )
     comp_df = comp_result["comparison_table"]
     for _, row in comp_df.iterrows():
         print(f"    * {row['model']:<34} | Count: {row['anomaly_count']} ({row['anomaly_rate']:.1%}) | Prec: {row['precision']:.3f} | Rec: {row['recall']:.3f} | F1: {row['f1_score']:.3f}")
 
     print("\n[+] 3. Primary Anomaly Detection (Isolation Forest Baseline)...")
-    detector = train_anomaly_detector(df, random_state=42)
+    detector = train_anomaly_detector(
+        df,
+        contamination=DEFAULT_CONTAMINATION,
+        n_estimators=DEFAULT_N_ESTIMATORS,
+        random_state=DEFAULT_RANDOM_STATE,
+    )
     detected_df = detect_anomalies(detector, df)
     anomalies = (detected_df["anomaly_prediction"] == -1).sum()
-    print(f"    Detected {anomalies}/{len(df)} anomalous outliers.")
+    print(f"    Detected {anomalies}/{len(df)} anomalous outliers ({anomalies / len(df):.1%}).")
 
     print("\n[+] 4. Context-Enriched Composite Risk Scoring...")
     scored_df = score_and_classify_risk(detected_df, auto_enrich_simulated=True)
@@ -85,9 +101,9 @@ def main():
     eval_summary = evaluate_all_scenarios(scored_df)
     print(eval_summary.to_string(index=False))
 
-    # 4. Sensitivity Analysis
+    # 4. Robustness & Threshold Sensitivity Analysis
     print("\n" + "=" * 76)
-    print("MEDIUM-RISK THRESHOLD SENSITIVITY ANALYSIS (BUSY SOC)")
+    print("ROBUSTNESS & DEFERRAL THRESHOLD SENSITIVITY ANALYSIS (BUSY SOC)")
     print("=" * 76)
     sens_df = run_threshold_sensitivity_analysis(scored_df, soc_state=get_scenario("BUSY"))
     print(sens_df[["threshold", "soc_pressure", "escalated", "deferred", "alert_reduction_pct", "high_risk_coverage", "critical_risk_coverage"]].to_string(index=False))
@@ -96,11 +112,16 @@ def main():
     print("KEY REVIEW 3 RESEARCH FINDINGS:")
     print("  1. Invariant Security Coverage: High and Critical risk alerts achieve 100%")
     print("     escalation coverage across NORMAL, BUSY, and OVERLOADED scenarios.")
-    print("  2. Capacity-Aware Alert Reduction: Under severe operational load, active")
-    print("     escalations are reduced by 90.0% by deferring medium-risk events.")
-    print("  3. Baseline Fragility: Static risk-only baseline maintains 91.7% escalation")
+    print("  2. Capacity-Aware Active Escalation Reduction: Under severe operational load,")
+    print("     active escalations are reduced by 90.0% by deferring medium-risk events")
+    print("     (this is a 90.0% reduction in active escalations, not a general accuracy metric).")
+    print("  3. Operational Robustness Plateau: Medium-risk deferral is robust for all")
+    print("     thresholds theta <= 0.90 under BUSY conditions (pressure 0.90 >= theta).")
+    print("     At theta > 0.90 (e.g. 0.95, 1.00), deferral deactivates at the boundary,")
+    print("     reverting to baseline escalation volume.")
+    print("  4. Baseline Fragility: Static risk-only baseline maintains 91.7% escalation")
     print("     rate regardless of queue size or analyst availability, causing acute fatigue.")
-    print("  4. Model Selection Rationale: Isolation Forest exhibits linear time scaling")
+    print("  5. Model Selection Rationale: Isolation Forest exhibits linear time scaling")
     print("     O(n) and efficient inductive inference over transductive k-NN in LOF.")
     print("=" * 76)
 

@@ -1,4 +1,4 @@
-﻿"""
+"""
 model_comparison.py
 Member 2: Model Comparison Module (Review 3 Finalized)
 SOC-CoPilot — Capacity-Aware Adaptive Threat Triage
@@ -30,14 +30,19 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.detection.anomaly_detector import get_feature_columns
+from src.detection.anomaly_detector import (
+    get_feature_columns,
+    DEFAULT_CONTAMINATION,
+    DEFAULT_N_ESTIMATORS,
+    DEFAULT_RANDOM_STATE,
+)
 
 
 def run_isolation_forest(
     df: pd.DataFrame,
-    contamination: Any = "auto",
-    n_estimators: int = 100,
-    random_state: int = 42,
+    contamination: Any = DEFAULT_CONTAMINATION,
+    n_estimators: int = DEFAULT_N_ESTIMATORS,
+    random_state: int = DEFAULT_RANDOM_STATE,
 ) -> pd.DataFrame:
     """
     Fit and predict Isolation Forest anomaly detection on preprocessed features.
@@ -129,10 +134,10 @@ def _calculate_classification_metrics(
 
 def compare_anomaly_models(
     df: pd.DataFrame,
-    contamination: Any = "auto",
-    n_estimators: int = 100,
+    contamination: Any = DEFAULT_CONTAMINATION,
+    n_estimators: int = DEFAULT_N_ESTIMATORS,
     n_neighbors: int = 20,
-    random_state: int = 42,
+    random_state: int = DEFAULT_RANDOM_STATE,
 ) -> Dict[str, Any]:
     """
     Run Isolation Forest and Local Outlier Factor on the EXACT SAME data

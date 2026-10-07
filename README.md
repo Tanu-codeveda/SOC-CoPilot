@@ -153,20 +153,29 @@ The pipeline was executed across the standardized operational scenarios. The raw
 | **Proposed (Adaptive)** | **BUSY** | 0.65 | 45 | 0.90 | 60 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** | **0.00%** |
 | **Proposed (Adaptive)** | **OVERLOADED** | 0.92 | 95 | 1.00 | 60 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** | **0.00%** |
 
-### B. Medium-Risk Threshold Sensitivity Analysis (BUSY SOC)
+### B. Robustness & Deferral Threshold Sensitivity Analysis (BUSY SOC)
 
-Evaluating the capacity pressure deferral threshold $\theta \in [0.30, 0.90]$ under the BUSY operational scenario:
+Evaluating candidate capacity pressure deferral thresholds $\theta \in [0.50, 1.00]$ under the BUSY operational scenario (Capacity Pressure $= 0.90$):
 
-| Threshold ($\theta$) | SOC Pressure | Escalated | Deferred | Resolved | Alert Reduction % | High-Risk Coverage | Critical Coverage |
+| Threshold ($\theta$) | SOC Pressure | Escalated | Deferred | Resolved | Active Escalation Reduction % | High-Risk Coverage | Critical Coverage |
 |---|---|---|---|---|---|---|---|
-| **0.30** | 0.90 | 6 | 49 | 5 | 90.0% | 100.0% | 100.0% |
-| **0.50** | 0.90 | 6 | 49 | 5 | 90.0% | 100.0% | 100.0% |
-| **0.70** | 0.90 | 6 | 49 | 5 | 90.0% | 100.0% | 100.0% |
-| **0.90** | 0.90 | 6 | 49 | 5 | 90.0% | 100.0% | 100.0% |
+| **0.50** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
+| **0.60** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
+| **0.70** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
+| **0.80** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
+| **0.85** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
+| **0.90** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
+| **0.95** | 0.90 | 55 | 0 | 5 | 8.33% | **100.0%** | **100.0%** |
+| **1.00** | 0.90 | 55 | 0 | 5 | 8.33% | **100.0%** | **100.0%** |
+
+#### Operational Interpretation:
+- **Robustness Plateau ($\theta \le 0.90$):** Because current SOC capacity pressure is 0.90 under the BUSY scenario, any deferral threshold set at or below 0.90 triggers medium-risk deferral. This wide plateau proves that the policy is robust to minor variations in threshold configuration, consistently delivering a 90.00% reduction in active escalations.
+- **Boundary Transition ($\theta > 0.90$):** When the threshold is set above capacity pressure ($\theta \in \{0.95, 1.00\}$), the policy deactivates deferral, cleanly illustrating the boundary condition where it reverts to baseline escalation volume (55 escalations).
+- **Security Invariant Guarantee:** High-Risk Coverage and Critical-Risk Coverage remain invariant at strictly **100.0%** across both regimes.
 
 ### Key Research Findings:
 1. **Zero Dropped High/Critical Threats:** Under all operational conditions, High-Risk Coverage and Critical-Risk Coverage remain invariant at **100.0%**. No severe threats are compromised to achieve workload relief.
-2. **Mitigating Alert Fatigue:** In high-stress scenarios (BUSY and OVERLOADED), active escalation volume drops from 55 alerts to 6 alerts (**90.0% reduction**), immediately shielding analysts from low-confidence noise.
+2. **Mitigating Alert Fatigue:** In high-stress scenarios (BUSY and OVERLOADED), active escalation volume drops from 55 alerts to 6 alerts (**90.0% active escalation reduction**), immediately shielding analysts from low-confidence noise. (Note: this is an operational active escalation reduction metric, not a general classification accuracy metric).
 3. **Fragility of Risk-Only Baselines:** The static baseline escalates 91.7% of all incoming alerts indiscriminately, regardless of whether 1 or 10 analysts are on shift, leading to severe queue overflow and inevitable alert exhaustion.
 
 ---
@@ -222,12 +231,12 @@ SOC-Copilot/
 │
 ├── tests/
 │   ├── test_preprocess.py            # Preprocessing & schema validation (11 tests)
-│   ├── test_detection.py             # Anomaly detector tests (4 tests)
-│   ├── test_model_comparison.py      # Model comparison tests (4 tests)
+│   ├── test_detection.py             # Anomaly detector tests (5 tests)
+│   ├── test_model_comparison.py      # Model comparison tests (5 tests)
 │   ├── test_risk_scoring.py          # Risk scoring & validation tests (7 tests)
 │   ├── test_soc.py                   # SOC state & validation tests (6 tests)
 │   ├── test_triage.py                # Triage engine & invariant tests (10 tests)
-│   ├── test_evaluation.py            # Evaluation & sensitivity tests (7 tests)
+│   ├── test_evaluation.py            # Evaluation & sensitivity tests (8 tests)
 │   └── test_pipeline.py              # End-to-end integration test (1 test)
 │
 ├── requirements.txt                  # Clean, verified dependency list
@@ -250,7 +259,7 @@ pip install -r requirements.txt
 ```
 
 ### 2. Run the Full Test Suite
-Execute all 50 automated tests:
+Execute all 53 automated tests:
 ```bash
 python -m pytest -v
 ```

@@ -1,4 +1,4 @@
-﻿"""
+"""
 Unit tests for Member 4: Evaluation Module (Review 3 Finalized)
 Run with: pytest tests/test_evaluation.py -v
 """
@@ -87,3 +87,18 @@ def test_threshold_sensitivity_analysis():
     assert len(sens) == 3
     assert "alert_reduction_pct" in sens.columns
     assert (sens["high_risk_coverage"] == 1.0).all()
+
+
+def test_threshold_sensitivity_defaults():
+    alerts = pd.DataFrame({
+        "alert_id": [1, 2, 3, 4],
+        "risk_score": [20.0, 50.0, 80.0, 95.0],
+        "risk_level": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    })
+    sens = run_threshold_sensitivity_analysis(alerts)
+    # Default threshold list has 8 values: [0.50, 0.60, 0.70, 0.80, 0.85, 0.90, 0.95, 1.00]
+    assert len(sens) == 8
+    assert "alert_reduction_pct" in sens.columns
+    assert (sens["high_risk_coverage"] == 1.0).all()
+    assert (sens["critical_risk_coverage"] == 1.0).all()
+
