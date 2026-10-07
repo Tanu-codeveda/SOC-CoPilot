@@ -1,34 +1,54 @@
 ﻿"""
 soc_state.py
-Member 3: SOC State & Capacity Simulation Module
+Member 3: SOC State & Capacity Simulation Module (Review 3 Finalized)
 SOC-CoPilot — Capacity-Aware Adaptive Threat Triage
 
 Responsibility:
     - Define SOCState data structure (queue_size, available_analysts, current_workload, investigation_capacity)
     - Compute operational capacity pressure metric (0.0 to 1.0)
     - Provide standardized deterministic operational scenarios (NORMAL, BUSY, OVERLOADED)
-    - Support research inquiry: "How should alert triage change under fluctuating SOC capacity?"
+    - Validate SOC operational state bounds
 
-Review 2 Status:
-    - Lightweight, deterministic synthetic state simulation for Review 2 prototype.
-    - No over-engineered stochastic/queueing simulators.
+Academic Note:
+    - SOC queue sizes, analyst availability, and workloads represent SIMULATED PROTOTYPE
+      operational conditions designed to test policy behavior under varying capacity pressure.
+    - They are NOT native attributes measured in the UNSW-NB15 flow capture.
 """
 
 from dataclasses import dataclass
-from typing import Dict
+from typing import Dict, Any
+
+
+def validate_soc_state(
+    queue_size: int,
+    available_analysts: int,
+    workload: float,
+    investigation_capacity: int,
+) -> None:
+    """
+    Validate that SOC operational parameters satisfy domain constraints.
+    """
+    if queue_size < 0:
+        raise ValueError(f"queue_size cannot be negative (got {queue_size}).")
+    if available_analysts < 0:
+        raise ValueError(f"available_analysts cannot be negative (got {available_analysts}).")
+    if not (0.0 <= workload <= 1.0):
+        raise ValueError(f"workload must be bounded in [0.0, 1.0] (got {workload}).")
+    if investigation_capacity <= 0:
+        raise ValueError(f"investigation_capacity must be strictly greater than 0 (got {investigation_capacity}).")
 
 
 @dataclass
 class SOCState:
     """
-    Represents the operational snapshot of a Security Operations Center.
+    Represents an operational snapshot of a Security Operations Center.
 
     Attributes:
         queue_size: Number of alerts currently awaiting triage / investigation.
-        available_analysts: Number of tier-1/tier-2 analysts on duty.
+        available_analysts: Number of active analysts on duty.
         current_workload: Utilization ratio of analysts (0.0 = completely idle, 1.0 = maximum capacity).
         investigation_capacity: Estimated total alerts the SOC can investigate in the current shift window.
-        name: Name of the scenario or operational condition (e.g., NORMAL, BUSY, OVERLOADED).
+        name: Name of the operational scenario (NORMAL, BUSY, OVERLOADED, or CUSTOM).
     """
     queue_size: int
     available_analysts: int
@@ -37,14 +57,12 @@ class SOCState:
     name: str = "CUSTOM"
 
     def __post_init__(self):
-        if self.queue_size < 0:
-            raise ValueError("queue_size cannot be negative.")
-        if self.available_analysts < 0:
-            raise ValueError("available_analysts cannot be negative.")
-        if not 0.0 <= self.current_workload <= 1.0:
-            raise ValueError("current_workload must be a float between 0.0 and 1.0.")
-        if self.investigation_capacity <= 0:
-            raise ValueError("investigation_capacity must be strictly greater than 0.")
+        validate_soc_state(
+            queue_size=self.queue_size,
+            available_analysts=self.available_analysts,
+            workload=self.current_workload,
+            investigation_capacity=self.investigation_capacity,
+        )
 
 
 def calculate_capacity_pressure(soc_state: SOCState) -> float:
@@ -104,13 +122,21 @@ def get_scenario(scenario_name: str) -> SOCState:
     return scenarios[name]
 
 
+def get_soc_state(scenario_name: str) -> SOCState:
+    """Convenience alias for get_scenario()."""
+    return get_scenario(scenario_name)
+
+
 def get_all_scenarios() -> Dict[str, SOCState]:
-    """
-    Return all standard scenarios for multi-scenario comparative evaluation.
-    """
+    """Return all standard scenarios for multi-scenario comparative evaluation."""
     return {
         name: get_scenario(name) for name in ["NORMAL", "BUSY", "OVERLOADED"]
     }
+
+
+def get_all_soc_scenarios() -> Dict[str, SOCState]:
+    """Convenience alias for get_all_scenarios()."""
+    return get_all_scenarios()
 
 
 if __name__ == "__main__":

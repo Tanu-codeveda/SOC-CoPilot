@@ -1,4 +1,4 @@
-﻿"""
+"""
 Unit tests for Member 4: Capacity-Aware Triage Engine
 Run with: pytest tests/test_triage.py
 """
@@ -90,3 +90,44 @@ def test_legacy_member3_adapter():
 
     dec_low = legacy_triage_alert(20, 10, 3, 0.2, 100)
     assert dec_low == "Low Priority"
+
+
+def test_high_critical_invariant_across_all_scenarios():
+    """Verify high and critical risk alerts are ALWAYS escalated regardless of SOC pressure."""
+    for scenario_name in ["NORMAL", "BUSY", "OVERLOADED"]:
+        state = get_scenario(scenario_name)
+        
+        # Critical alert
+        crit_act, _ = triage_single_alert(92.0, "CRITICAL", state)
+        assert crit_act == ACTION_ESCALATE, f"Critical alert failed to escalate under {scenario_name}"
+        
+        # High alert
+        high_act, _ = triage_single_alert(75.0, "HIGH", state)
+        assert high_act == ACTION_ESCALATE, f"High alert failed to escalate under {scenario_name}"
+
+
+def test_baseline_vs_proposed_identical_inputs(sample_scored_alerts):
+    """Verify that baseline and proposed triage operate on identical input data and maintain length and ids."""
+    overloaded = get_scenario("OVERLOADED")
+    baseline_res = baseline_triage(sample_scored_alerts)
+    proposed_res = triage_alerts(sample_scored_alerts, overloaded)
+
+    assert len(baseline_res) == len(proposed_res) == len(sample_scored_alerts)
+    assert list(baseline_res["alert_id"]) == list(proposed_res["alert_id"])
+    
+    # Baseline escalates MEDIUM, proposed defers MEDIUM under OVERLOADED
+    baseline_med = baseline_res.loc[baseline_res["risk_level"] == "MEDIUM", "triage_action"].iloc[0]
+    proposed_med = proposed_res.loc[proposed_res["risk_level"] == "MEDIUM", "triage_action"].iloc[0]
+    assert baseline_med == ACTION_ESCALATE
+    assert proposed_med == ACTION_DEFER
+
+
+def test_canonical_actions_only(sample_scored_alerts):
+    """Ensure canonical engine outputs only RESOLVE, DEFER, ESCALATE and no legacy values."""
+    for scenario_name in ["NORMAL", "BUSY", "OVERLOADED"]:
+        state = get_scenario(scenario_name)
+        res = triage_alerts(sample_scored_alerts, state)
+        valid_actions = {ACTION_RESOLVE, ACTION_DEFER, ACTION_ESCALATE}
+        assert set(res["triage_action"]).issubset(valid_actions)
+        assert "Low Priority" not in res["triage_action"].values
+

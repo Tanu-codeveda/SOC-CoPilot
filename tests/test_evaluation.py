@@ -1,6 +1,6 @@
 ﻿"""
-Unit tests for Member 4: Evaluation Module
-Run with: pytest tests/test_evaluation.py
+Unit tests for Member 4: Evaluation Module (Review 3 Finalized)
+Run with: pytest tests/test_evaluation.py -v
 """
 
 import pandas as pd
@@ -9,9 +9,11 @@ from src.soc.soc_state import get_scenario
 from src.evaluation.evaluate import (
     calculate_triage_metrics,
     calculate_high_risk_coverage,
+    calculate_critical_risk_coverage,
     calculate_ground_truth_metrics,
     compare_methods,
     evaluate_all_scenarios,
+    run_threshold_sensitivity_analysis,
 )
 
 
@@ -36,7 +38,12 @@ def test_calculate_triage_metrics(mock_results):
 
 def test_calculate_high_risk_coverage(mock_results):
     cov = calculate_high_risk_coverage(mock_results)
-    assert cov == 1.0  # Both HIGH and CRITICAL were escalated
+    assert cov == 1.0
+
+
+def test_calculate_critical_risk_coverage(mock_results):
+    cov = calculate_critical_risk_coverage(mock_results)
+    assert cov == 1.0
 
 
 def test_calculate_ground_truth_metrics(mock_results):
@@ -66,3 +73,17 @@ def test_evaluate_all_scenarios():
     results = evaluate_all_scenarios(alerts)
     assert len(results) >= 4  # Baseline + NORMAL + BUSY + OVERLOADED
     assert "scenario" in results.columns
+    assert "critical_risk_coverage" in results.columns
+
+
+def test_threshold_sensitivity_analysis():
+    alerts = pd.DataFrame({
+        "alert_id": [1, 2, 3, 4],
+        "risk_score": [20.0, 50.0, 80.0, 95.0],
+        "risk_level": ["LOW", "MEDIUM", "HIGH", "CRITICAL"]
+    })
+    overloaded = get_scenario("OVERLOADED")
+    sens = run_threshold_sensitivity_analysis(alerts, overloaded, thresholds=[0.40, 0.60, 0.80])
+    assert len(sens) == 3
+    assert "alert_reduction_pct" in sens.columns
+    assert (sens["high_risk_coverage"] == 1.0).all()

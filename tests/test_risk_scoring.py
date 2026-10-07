@@ -1,6 +1,6 @@
 ﻿"""
-Unit tests for Member 3: Risk Scoring Module
-Run with: pytest tests/test_risk_scoring.py
+Unit tests for Member 3: Risk Scoring Module (Review 3 Finalized)
+Run with: pytest tests/test_risk_scoring.py -v
 """
 
 import pandas as pd
@@ -36,10 +36,28 @@ def test_normalize_anomaly_score():
     assert norm.max() == 1.0
 
 
+def test_normalize_empty_anomaly_score():
+    empty_s = pd.Series(dtype=float)
+    assert normalize_anomaly_score(empty_s).empty
+
+
 def test_calculate_risk_score(mock_anomaly_df):
     result = calculate_risk_score(mock_anomaly_df)
     assert "risk_score" in result.columns
     assert result["risk_score"].between(0.0, 100.0).all()
+
+
+def test_calculate_risk_score_invalid_severity(mock_anomaly_df):
+    bad_df = mock_anomaly_df.copy()
+    bad_df["severity"] = [1.5, 0.5, 0.5, 0.5]
+    with pytest.raises(ValueError, match="bounded between 0.0 and 1.0"):
+        calculate_risk_score(bad_df, auto_enrich_simulated=False)
+
+
+def test_calculate_risk_score_missing_anomaly_column():
+    bad_df = pd.DataFrame({"alert_id": [1]})
+    with pytest.raises(ValueError, match="Required column missing"):
+        calculate_risk_score(bad_df)
 
 
 def test_assign_risk_level():
@@ -53,6 +71,12 @@ def test_assign_risk_level():
         RISK_LEVEL_HIGH,
         RISK_LEVEL_CRITICAL
     ]
+
+
+def test_assign_risk_level_missing_value():
+    df = pd.DataFrame({"risk_score": [50.0, None]})
+    with pytest.raises(ValueError, match="cannot be missing"):
+        assign_risk_level(df)
 
 
 def test_enrich_with_simulated_context():

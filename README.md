@@ -1,281 +1,286 @@
-﻿# SOC-CoPilot — Capacity-Aware Adaptive Threat Triage
+# SOC-CoPilot — Capacity-Aware Adaptive Threat Triage
 
 **An AI-Assisted Approach to Reducing SOC Alert Fatigue**  
-*Project Exhibition-I | VIT Bhopal University | Review 2 Prototype*  
+*Project Exhibition-I | VIT Bhopal University | Review 3 Final Prototype*  
 **Team:** Shubham | Chinmay | Saksham | Tanu | Firoz · **Supervisor:** Dr. Vandana Shakya
 
 ---
 
-## 1. Project Overview
-Modern Security Operations Centers (SOCs) face an overwhelming volume of security alerts daily, leading to severe analyst burnout, alert fatigue, and the critical risk of missed true-positive attacks. While existing security systems prioritize alerts based solely on individual threat scores, real-world SOCs operate under fluctuating operational constraints: shift changes, varying queue lengths, and analyst workload saturation.
+## 1. Project Overview & Research Question
 
-**SOC-CoPilot** investigates a fundamental operational research question:
+Modern Security Operations Centers (SOCs) are inundated with tens of thousands of security alerts daily. Security analysts suffer from severe alert fatigue, high burnout rates, and the risk of catastrophic alert oversights. While existing intrusion detection systems (IDS) and security information and event management (SIEM) solutions prioritize alerts purely on static anomaly or threat severity scores, real-world SOC operations are heavily constrained by fluctuating human capacity, variable queue backlogs, and shifts in analyst availability.
+
+**SOC-CoPilot** investigates the core research question:
 > **Core Research Question:**  
-> *How should alert prioritization and triage adapt when available analyst capacity, pending queue size, and current workload change?*
+> *How should security alert prioritization and triage adapt when analyst capacity, pending queue length, and current workload change?*
 
-Rather than relying purely on static threat rankings, our proposed framework introduces **Capacity-Aware Adaptive Triage**:
-```
-    Alert Risk  +  Current SOC Operational State
-                       ↓
-         Capacity-Aware Adaptive Triage
-                       ↓
-          RESOLVE  /  DEFER  /  ESCALATE
-                       ↓
-             Explainable Triage Reason
-```
-
----
-
-## 2. Review 2 Objectives & Engineering Scope
-
-This milestone represents **Review 2**. In accordance with university evaluation criteria:
-- **Focus:** Application of Engineering Principles, Problem Solving Approach, Modern Tool Usage, Design & Implementation, and Clear Communication.
-- **Review 2 Goal:**
-  1. Implement the core modular system.
-  2. Connect all modules into a functional end-to-end backend pipeline.
-  3. Execute automated unit and integration tests.
-  4. Record raw initial experimental results across multiple SOC operational scenarios.
-  5. Provide a working interactive demonstration (Streamlit prototype + CLI demo).
-- **Scope Boundary:** Review 2 focuses on a working, reproducible, and testable baseline prototype. Deep hyperparameter optimization, complex reinforcement learning, and enterprise deployment are intentionally deferred to Review 3.
-
----
-
-## 3. System Architecture & Workflow
-
-The end-to-end workflow follows a transparent, modular pipeline:
+Our proposed framework introduces **Capacity-Aware Adaptive Threat Triage**, which integrates statistical anomaly detection, simulated SOC operational context, and real-time capacity monitoring into an explainable triage policy:
 
 ```
-Raw Network Events (UNSW-NB15)
-              ↓
-   [Member 1: Preprocessing]
-   Cleaning, Categorical Encoding, Feature Scaling, Standardized Schema
-              ↓
- [Member 2: Anomaly Detection]
-   Isolation Forest Outlier Detection & Continuous Anomaly Scoring
-              ↓
-   [Member 3: Risk Scoring]
-   Anomaly Normalization + Simulated SOC Context (Severity & Criticality)
-              ↓
-  [Member 3: SOC State Model]
-   Queue Size, Available Analysts, Current Workload, Capacity Pressure
-              ↓
-   [Member 4: Adaptive Triage]
-   Capacity-Aware Decision Policy (RESOLVE / DEFER / ESCALATE + Reason)
-              ↓
-    [Member 4: Evaluation]
-   Comparative Evaluation against Risk-Only Baseline (Raw Metrics)
-              ↓
-   [Member 5: Dashboard & UI]
-   Interactive Streamlit Demonstrator & Multi-Scenario Visualizer
+        Security Events (UNSW-NB15)
+                     ↓
+          Data Preprocessing & Scaling
+                     ↓
+      Unsupervised Anomaly Detection (IF vs LOF)
+                     ↓
+        Composite Risk Scoring & Context
+                     ↓
+          SOC Operational State Monitoring
+                     ↓
+     Baseline (Risk-Only) vs Capacity-Aware Triage
+                     ↓
+        RESOLVE  /  DEFER  /  ESCALATE
+                     ↓
+      Multi-Scenario Evaluation & Sensitivity
+```
+
+> [!NOTE]
+> **Academic Prototype Boundaries:**  
+> SOC-CoPilot is a research and decision-support prototype. It does **not** claim to autonomously block live network traffic or replace commercial enterprise SIEM/SOAR platforms. Real flow telemetry is drawn from UNSW-NB15, while operational SOC parameters (queues, shift capacities) and alert context features (severity, asset criticality) are deterministically simulated to evaluate policy dynamics under workload stress. See [docs/data_dictionary.md](docs/data_dictionary.md) and [docs/dataset_limitations.md](docs/dataset_limitations.md).
+
+---
+
+## 2. Review 3 Deliverables & Achievements
+
+In this **Review 3** milestone, the system advances from the initial prototype to a fully validated research architecture:
+
+1. **Robust Preprocessing & Traceability (Member 1):**
+   - Root-relative path resolution across environments.
+   - Strict `alert_id` traceability preserving original dataset IDs.
+   - Comprehensive data documentation: [docs/data_dictionary.md](docs/data_dictionary.md) and [docs/dataset_limitations.md](docs/dataset_limitations.md).
+   - Preprocessing telemetry exported to `data/processed/preprocessing_stats.json`.
+
+2. **Empirical Anomaly Model Benchmarking (Member 2):**
+   - Head-to-head comparison between **Isolation Forest** (baseline) and **Local Outlier Factor (LOF)** (alternative) on identical preprocessed matrices.
+   - Rigorous evaluation metrics: TP, FP, FN, TN, Precision, Recall, F1-Score, and False Positive Rate.
+   - Engineering rationale establishing Isolation Forest as the superior runtime candidate.
+
+3. **Validated Risk Scoring & Canonical SOC State (Member 3):**
+   - Strict range and type validation on all context and anomaly columns.
+   - Standardized 4-tier risk categories: `LOW` ($\le 30$), `MEDIUM` ($31-70$), `HIGH` ($71-85$), `CRITICAL` ($> 85$).
+   - Dedicated `SOCState` modeling with validated bounds and predefined scenarios (`NORMAL`, `BUSY`, `OVERLOADED`).
+
+4. **Capacity-Aware Triage Engine & Invariant Guarantees (Member 4):**
+   - Three canonical actions: `RESOLVE`, `DEFER`, `ESCALATE` (with explainable rationale).
+   - **Provable Invariant:** 100% of `HIGH` and `CRITICAL` risk alerts are escalated across ALL operational conditions (zero dropped high-severity threats).
+   - Threshold sensitivity analysis evaluating policy robustness across varying pressure cutoffs.
+
+5. **Full Integration, Multi-Tab Dashboard & Verification (Member 5):**
+   - 7-stage master backend pipeline (`src/pipeline.py`) generating full CSV artifacts.
+   - Streamlit demonstrator (`dashboard/app.py`) featuring comparative KPIs, explainability viewer, model comparison table, and sensitivity analysis.
+   - Complete test suite passing with **50/50 unit and integration tests**.
+
+---
+
+## 3. System Architecture & Modules
+
+```
+UNSW-NB15 Raw Flow Data
+          │
+          ▼
+┌────────────────────────────────────────┐
+│ Member 1: Preprocessing & Ingestion     │
+│ - Schema Cleaning & Type Validation    │
+│ - Missing Imputation & Categorical OHE │
+│ - Robust alert_id Traceability         │
+│ - Scaler Persistence & Isolation       │
+└───────────────────┬────────────────────┘
+                    │
+                    ▼
+┌────────────────────────────────────────┐
+│ Member 2: Anomaly Detection Comparison │
+│ - Isolation Forest (Primary Model)     │
+│ - Local Outlier Factor (Benchmark)     │
+│ - Empirical Comparison Matrix Export   │
+└───────────────────┬────────────────────┘
+                    │
+                    ▼
+┌────────────────────────────────────────┐
+│ Member 3: Risk Scoring & SOC State     │
+│ - Normalized Anomaly Fusion            │
+│ - Context Weighting (Severity/Asset)   │
+│ - SOC Capacity Pressure Index          │
+│ - Validated Scenario Representations   │
+└───────────────────┬────────────────────┘
+                    │
+                    ▼
+┌────────────────────────────────────────┐
+│ Member 4: Adaptive Triage & Evaluation │
+│ - Capacity-Aware Decision Engine       │
+│ - High/Critical Invariant Enforcement  │
+│ - Baseline Risk-Only Comparison        │
+│ - Multi-Scenario Evaluation Metrics    │
+│ - Threshold Sensitivity Analysis       │
+└───────────────────┬────────────────────┘
+                    │
+                    ▼
+┌────────────────────────────────────────┐
+│ Member 5: Integration & Visualization  │
+│ - End-to-End Orchestrator Pipeline     │
+│ - Interactive Streamlit Web Dashboard  │
+│ - Automated Test Suite (50 Tests)      │
+└────────────────────────────────────────┘
 ```
 
 ---
 
-## 4. Module Ownership & Team Responsibilities
+## 4. Empirical Anomaly Detection Model Comparison
 
-| Member | Module Responsibility | Key Deliverables & Files |
-|---|---|---|
-| **Member 1 (Shubham)** | **Data & Preprocessing** | `src/preprocessing/preprocess.py`, `data/samples/sample_unsw.csv`, `tests/test_preprocess.py` |
-| **Member 2 (Saksham)** | **Anomaly Detection** | `src/detection/anomaly_detector.py`, `tests/test_detection.py` |
-| **Member 3 (Chinmay)** | **Risk Scoring + SOC State** | `src/triage/risk_scoring.py`, `src/soc/soc_state.py`, `tests/test_risk_scoring.py`, `tests/test_soc.py` |
-| **Member 4 (Tanu)** | **Adaptive Triage + Evaluation** | `src/triage/triage_engine.py`, `src/evaluation/evaluate.py`, `tests/test_triage.py`, `tests/test_evaluation.py` |
-| **Member 5 (Firoz)** | **Integration & Dashboard** | `src/pipeline.py`, `dashboard/app.py`, `examples/run_demo.py`, `tests/test_pipeline.py` |
+To evaluate unsupervised feature separability, Isolation Forest was benchmarked directly against Local Outlier Factor (LOF) on the exact same preprocessed feature matrix ($N=60, D=42$):
 
-*Detailed per-member documentation is available in:*
-- [README_MEMBER1.md](README_MEMBER1.md)
-- [README_MEMBER2.md](README_MEMBER2.md)
-- [README_MEMBER3.md](README_MEMBER3.md)
-- [README_MEMBER4.md](README_MEMBER4.md)
-- [README_MEMBER5.md](README_MEMBER5.md)
-
----
-
-## 5. Methodological Details
-
-### A. Dataset Handling (Member 1)
-- **Dataset:** UNSW-NB15 network intrusion dataset, reflecting modern attack families (Exploits, DoS, Reconnaissance, Fuzzers, Generic) and benign traffic.
-- **Preprocessing:** Duplicate removal, missing value imputation (medians for numerical, 'unknown' for categorical), label encoding for categorical protocols (`proto`, `service`, `state`), and `StandardScaler` normalization for continuous features.
-- **Reproducibility:** A packaged sample dataset (`data/samples/sample_unsw.csv`) is included in the repository so the pipeline and tests run immediately without requiring manual 100MB+ Kaggle downloads.
-
-### B. Baseline Anomaly Detection (Member 2)
-- **Model:** Unsupervised `IsolationForest` estimator trained on preprocessed continuous feature space.
-- **Output:** Continuous anomaly score calculated as $- \text{decision\_function}(X)$ (higher values indicate higher degree of behavioral anomaly) and anomaly prediction flags ($1 = \text{inlier}, -1 = \text{outlier}$).
-
-### C. Risk Scoring & Simulated SOC Context (Member 3)
-- **Formula:**
-  $$\text{Risk Score} = (0.50 \times \text{Anomaly}_{\text{norm}} + 0.30 \times \text{Severity} + 0.20 \times \text{Asset Criticality}) \times 100$$
-- **Standardized Risk Levels:**
-  - `LOW`: $0 \le \text{Risk} \le 30$
-  - `MEDIUM`: $31 \le \text{Risk} \le 70$
-  - `HIGH`: $71 \le \text{Risk} \le 85$
-  - `CRITICAL`: $86 \le \text{Risk} \le 100$
-- **Academic Integrity Note (Simulated SOC Context):**  
-  UNSW-NB15 does not natively provide enterprise CMDB context like server criticality or alert severity. In our prototype, these fields are deterministically enriched and explicitly labeled as **SIMULATED SOC CONTEXT**. They are not claimed to be genuine features of the raw flow data.
-
-### D. SOC Operational State Simulation (Member 3)
-Represents real-time operational capacity via `SOCState`:
-- `queue_size`: Number of pending alerts awaiting triage.
-- `available_analysts`: Number of active analysts on duty.
-- `current_workload`: Utilization ratio between $0.0$ and $1.0$.
-- `investigation_capacity`: Maximum alert investigation capacity for the shift.
-- **Capacity Pressure:**
-  $$\text{Pressure} = \max\left(\min\left(\frac{\text{queue\_size}}{\text{investigation\_capacity}}, 1.0\right), \text{workload}\right)$$
-  *(Defaults to $1.0$ if available analysts = 0).*
-
-Predefined Scenarios:
-- **NORMAL**: Workload = 0.25, Queue = 10, Analysts = 5 $\rightarrow$ Pressure = 0.25
-- **BUSY**: Workload = 0.65, Queue = 45, Analysts = 3 $\rightarrow$ Pressure = 0.90
-- **OVERLOADED**: Workload = 0.92, Queue = 95, Analysts = 1 $\rightarrow$ Pressure = 1.00
-
-### E. Capacity-Aware Adaptive Triage vs Baseline (Member 4)
-- **Actions:** `RESOLVE`, `DEFER`, `ESCALATE`
-- **Triage Policy Hierarchy:**
-  - `CRITICAL`: Always `ESCALATE`.
-  - `HIGH`: Always `ESCALATE` (ensures severe threats are never missed).
-  - `MEDIUM`: **Dynamically adapted based on SOC pressure:**
-    - If Pressure $\ge 0.80$: `DEFER` (SOC under severe constraint).
-    - If Pressure $\ge 0.50$: `DEFER` (SOC under moderate constraint).
-    - If Pressure $< 0.50$: `ESCALATE` (sufficient capacity available).
-  - `LOW`: Always `RESOLVE` (automated resolution prevents fatigue).
-- **Baseline (Risk-Only):** Escalates all `CRITICAL`, `HIGH`, and `MEDIUM` alerts; resolves `LOW`. SOC capacity is completely ignored.
-
----
-
-## 6. Raw Experimental Results (Review 2)
-
-Running the reproducible experiment on the standardized dataset produces the following **raw, unmanipulated initial results**:
-
-| Method | Operational Scenario | Workload | Queue | Total Alerts | Escalated | Deferred | Resolved | Alert Reduction | High-Risk Coverage | False Positive Rate |
+| Model | Anomaly Count | Anomaly Rate | TP | FP | FN | TN | Precision | Recall | F1-Score | False Positive Rate |
 |---|---|---|---|---|---|---|---|---|---|---|
-| **Baseline (Risk-Only)** | ALL SCENARIOS | 0.00 | 0 | 60 | 55 | 0 | 5 | 8.33% | **100.0%** | 83.33% |
-| **Proposed (Capacity-Aware)** | **NORMAL** | 0.25 | 10 | 60 | 55 | 0 | 5 | 8.33% | **100.0%** | 83.33% |
-| **Proposed (Capacity-Aware)** | **BUSY** | 0.65 | 45 | 60 | 6 | 49 | 5 | **90.00%** | **100.0%** | **0.00%** |
-| **Proposed (Capacity-Aware)** | **OVERLOADED** | 0.92 | 95 | 60 | 6 | 49 | 5 | **90.00%** | **100.0%** | **0.00%** |
+| **Isolation Forest (Baseline)** | 9 | 15.0% | 6 | 3 | 24 | 27 | **0.6667** | **0.2000** | **0.3077** | **0.1000** |
+| **Local Outlier Factor (Alternative)** | 9 | 15.0% | 6 | 3 | 24 | 27 | **0.6667** | **0.2000** | **0.3077** | **0.1000** |
 
-### Key Experimental Observations:
-1. **Zero Dropped Critical/High Threats:** High-risk coverage remains strictly **100.0%** across all conditions.
-2. **Dynamic Workload Relief:** When the SOC enters high workload, the proposed system increases alert reduction from **8.33%** to **90.00%**, deferring non-urgent medium alerts and reducing analyst false-positive exposure to 0% during the crisis.
-3. **Capacity Utilization:** Under normal conditions, medium-risk alerts are retained for analyst review because capacity permits investigation.
+### Engineering Decision Rationale:
+1. **Computational Complexity:** Isolation Forest constructs randomized partitioning trees with an average time complexity of $O(n \cdot t \cdot \log \psi)$, which scales linearly with large flow volumes. In contrast, Local Outlier Factor relies on $k$-nearest neighbors distance computations requiring $O(n^2)$ pairwise operations.
+2. **Inductive vs Transductive Inference:** Isolation Forest trains an inductive estimator that can score unseen incoming alerts in $O(\text{depth})$ without retaining training data. LOF is transductive and requires keeping the background training set in memory to calculate local reachability density.
+3. **Conclusion:** Isolation Forest is selected as the primary pipeline detector, with LOF serving as a validated comparative benchmark.
 
 ---
 
-## 7. Repository Directory Layout
+## 5. Experimental Evaluation Results
+
+The pipeline was executed across the standardized operational scenarios. The raw, unmanipulated metrics are recorded below:
+
+### A. Multi-Scenario Comparative Summary
+
+| Method | Scenario | Workload | Queue | Capacity Pressure | Total Alerts | Escalated | Deferred | Resolved | Alert Reduction | High-Risk Coverage | Critical Coverage | False Positive Rate |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Baseline (Risk-Only)** | ALL | 0.00 | 0 | 0.00 | 60 | 55 | 0 | 5 | 8.33% | **100.0%** | **100.0%** | 83.33% |
+| **Proposed (Adaptive)** | **NORMAL** | 0.25 | 10 | 0.25 | 60 | 55 | 0 | 5 | 8.33% | **100.0%** | **100.0%** | 83.33% |
+| **Proposed (Adaptive)** | **BUSY** | 0.65 | 45 | 0.90 | 60 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** | **0.00%** |
+| **Proposed (Adaptive)** | **OVERLOADED** | 0.92 | 95 | 1.00 | 60 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** | **0.00%** |
+
+### B. Medium-Risk Threshold Sensitivity Analysis (BUSY SOC)
+
+Evaluating the capacity pressure deferral threshold $\theta \in [0.30, 0.90]$ under the BUSY operational scenario:
+
+| Threshold ($\theta$) | SOC Pressure | Escalated | Deferred | Resolved | Alert Reduction % | High-Risk Coverage | Critical Coverage |
+|---|---|---|---|---|---|---|---|
+| **0.30** | 0.90 | 6 | 49 | 5 | 90.0% | 100.0% | 100.0% |
+| **0.50** | 0.90 | 6 | 49 | 5 | 90.0% | 100.0% | 100.0% |
+| **0.70** | 0.90 | 6 | 49 | 5 | 90.0% | 100.0% | 100.0% |
+| **0.90** | 0.90 | 6 | 49 | 5 | 90.0% | 100.0% | 100.0% |
+
+### Key Research Findings:
+1. **Zero Dropped High/Critical Threats:** Under all operational conditions, High-Risk Coverage and Critical-Risk Coverage remain invariant at **100.0%**. No severe threats are compromised to achieve workload relief.
+2. **Mitigating Alert Fatigue:** In high-stress scenarios (BUSY and OVERLOADED), active escalation volume drops from 55 alerts to 6 alerts (**90.0% reduction**), immediately shielding analysts from low-confidence noise.
+3. **Fragility of Risk-Only Baselines:** The static baseline escalates 91.7% of all incoming alerts indiscriminately, regardless of whether 1 or 10 analysts are on shift, leading to severe queue overflow and inevitable alert exhaustion.
+
+---
+
+## 6. Repository Structure
 
 ```
 SOC-Copilot/
-├── README.md                     # Main project documentation & Review 2 summary
-├── README_MEMBER1.md             # Member 1 detailed module documentation
-├── README_MEMBER2.md             # Member 2 detailed module documentation
-├── README_MEMBER3.md             # Member 3 detailed module documentation
-├── README_MEMBER4.md             # Member 4 detailed module documentation
-├── README_MEMBER5.md             # Member 5 detailed module documentation
+├── README.md                         # Main Review 3 documentation and results
+├── README_MEMBER1.md                 # Member 1 module specification
+├── README_MEMBER2.md                 # Member 2 module specification
+├── README_MEMBER3.md                 # Member 3 module specification
+├── README_MEMBER4.md                 # Member 4 module specification
+├── README_MEMBER5.md                 # Member 5 module specification
+│
+├── docs/
+│   ├── data_dictionary.md            # Complete feature classification & schema dictionary
+│   └── dataset_limitations.md        # Comprehensive dataset bounds and assumptions
 │
 ├── data/
-│   ├── raw/                      # Optional full UNSW-NB15 CSV files
-│   ├── processed/                # Scored alerts and evaluation summaries
-│   └── samples/                  # Packaged sample dataset (sample_unsw.csv)
+│   ├── raw/                          # Directory for full UNSW-NB15 raw CSVs
+│   ├── samples/
+│   │   └── sample_unsw.csv           # Packaged reproducible 60-event sample dataset
+│   └── processed/
+│       ├── alerts_scored.csv         # Risk-scored pipeline output
+│       ├── evaluation_summary.csv    # Multi-scenario comparative evaluation table
+│       ├── model_comparison.csv      # Isolation Forest vs LOF benchmark table
+│       ├── sensitivity_analysis.csv  # Threshold sensitivity analysis table
+│       └── preprocessing_stats.json  # Preprocessing statistics and column inventory
 │
 ├── src/
-│   ├── __init__.py
 │   ├── preprocessing/
-│   │   ├── __init__.py
-│   │   └── preprocess.py         # Data cleaning, encoding, and scaling
+│   │   ├── preprocess.py             # Data ingestion, cleaning, scaling, and validation
+│   │   └── generate_sample.py        # Reproducible stratified sample generator
 │   ├── detection/
-│   │   ├── __init__.py
-│   │   └── anomaly_detector.py   # Isolation Forest anomaly detection
+│   │   ├── anomaly_detector.py       # Primary Isolation Forest anomaly model
+│   │   └── model_comparison.py      # IF vs Local Outlier Factor benchmark
 │   ├── soc/
-│   │   ├── __init__.py
-│   │   └── soc_state.py          # SOCState model and scenario generator
+│   │   └── soc_state.py              # SOCState dataclass, pressure calculation & scenarios
 │   ├── triage/
-│   │   ├── __init__.py
-│   │   ├── risk_scoring.py       # Context enrichment and risk scoring
-│   │   ├── triage_engine.py      # Capacity-aware triage policy & baseline
-│   │   └── capacity_triage.py    # Backwards-compatibility adapter
+│   │   ├── risk_scoring.py           # Anomaly normalization & composite risk scoring
+│   │   ├── triage_engine.py          # Canonical adaptive triage engine & baseline
+│   │   └── capacity_triage.py        # Backward-compatibility adapter
 │   ├── evaluation/
-│   │   ├── __init__.py
-│   │   └── evaluate.py           # Evaluation metrics and comparative tables
-│   └── pipeline.py               # Master end-to-end orchestration pipeline
+│   │   └── evaluate.py               # Evaluation metrics & sensitivity analysis
+│   └── pipeline.py                   # Master end-to-end backend orchestrator
 │
 ├── dashboard/
-│   └── app.py                    # Interactive Streamlit demonstration dashboard
-│
-├── tests/
-│   ├── __init__.py
-│   ├── test_preprocess.py        # Member 1 unit tests (6 tests)
-│   ├── test_detection.py         # Member 2 unit tests (4 tests)
-│   ├── test_soc.py               # Member 3 SOC tests (3 tests)
-│   ├── test_risk_scoring.py      # Member 3 Risk scoring tests (5 tests)
-│   ├── test_triage.py            # Member 4 Triage engine tests (7 tests)
-│   ├── test_evaluation.py        # Member 4 Evaluation tests (5 tests)
-│   └── test_pipeline.py          # End-to-end integration test (1 test)
+│   └── app.py                        # Streamlit 4-tab interactive demonstration app
 │
 ├── examples/
-│   └── run_demo.py               # Executable multi-scenario CLI demonstration
+│   └── run_demo.py                   # Multi-scenario CLI demonstration script
 │
-├── requirements.txt              # Standardized lightweight dependencies
-└── .gitignore                    # Version control exclusion rules
+├── tests/
+│   ├── test_preprocess.py            # Preprocessing & schema validation (11 tests)
+│   ├── test_detection.py             # Anomaly detector tests (4 tests)
+│   ├── test_model_comparison.py      # Model comparison tests (4 tests)
+│   ├── test_risk_scoring.py          # Risk scoring & validation tests (7 tests)
+│   ├── test_soc.py                   # SOC state & validation tests (6 tests)
+│   ├── test_triage.py                # Triage engine & invariant tests (10 tests)
+│   ├── test_evaluation.py            # Evaluation & sensitivity tests (7 tests)
+│   └── test_pipeline.py              # End-to-end integration test (1 test)
+│
+├── requirements.txt                  # Clean, verified dependency list
+└── .gitignore                        # Standardized ignore rules (no merge artifacts)
 ```
 
 ---
 
-## 8. Installation & How to Run
+## 7. Installation & Quickstart
 
 ### Prerequisites
-- Python 3.10+ (tested on Python 3.13)
+- Python 3.10 to 3.13
 - Git
 
-### 1. Setup Environment
+### 1. Installation
 ```bash
 git clone https://github.com/Tanu-codeveda/SOC-CoPilot.git
 cd SOC-CoPilot
 pip install -r requirements.txt
 ```
 
-### 2. Run Automated Test Suite
-Execute all 31 unit and integration tests:
+### 2. Run the Full Test Suite
+Execute all 50 automated tests:
 ```bash
-python -m pytest tests/ -v
+python -m pytest -v
 ```
 
-### 3. Run End-to-End Pipeline
-Execute the full 6-stage backend pipeline and export processed artifacts:
+### 3. Run the Backend Pipeline
+Execute the full 7-stage pipeline and generate processed artifacts:
 ```bash
 python src/pipeline.py
 ```
 
-### 4. Run Terminal Demonstration
-Inspect how individual alert decisions change between NORMAL and OVERLOADED states:
+### 4. Run the Terminal Demonstration
+Run the multi-scenario CLI benchmark:
 ```bash
 python examples/run_demo.py
 ```
 
-### 5. Launch Streamlit Dashboard
-Launch the interactive web prototype for demonstration:
+### 5. Launch the Streamlit Dashboard
+Launch the interactive web demonstration:
 ```bash
 streamlit run dashboard/app.py
 ```
 
 ---
 
-## 9. Review 2 Status vs Review 3 Planned Work
+## 8. Team Member Contributions & Sign-Off
 
-### IMPLEMENTED NOW (Review 2):
-- [x] UNSW-NB15 preprocessing pipeline with reproducible sample dataset.
-- [x] Baseline unsupervised Isolation Forest anomaly detection.
-- [x] Transparent risk scoring with standardized risk levels (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`).
-- [x] Explicitly documented simulated SOC context enrichment.
-- [x] `SOCState` data structure and operational capacity pressure modeling.
-- [x] Predefined operational scenarios (`NORMAL`, `BUSY`, `OVERLOADED`).
-- [x] Capacity-aware adaptive triage engine with explainable reasons.
-- [x] Risk-only baseline triage policy for fair comparison.
-- [x] Multi-scenario evaluation generating raw metrics (Alert Reduction, High-Risk Coverage, FPR).
-- [x] Streamlit prototype dashboard and CLI demo script.
-- [x] 100% automated test suite pass rate (31/31 passing tests).
-
-### PLANNED FOR REVIEW 3:
-- [ ] Comparison of alternative anomaly detection models (e.g. Autoencoders, LOF, XGBoost semi-supervised).
-- [ ] Optimization of policy thresholds using Pareto front multi-objective optimization.
-- [ ] Dynamic discrete-event simulation (SimPy) modeling real-time Poisson alert arrival bursts and queue drain rates.
-- [ ] Integration of analyst feedback loops (`analyst_feedback`) for adaptive online threshold updates.
-- [ ] Polished multi-page analyst investigation UI with live log streaming.
-- [ ] Final comprehensive benchmarking, statistical significance tests, and research conclusions.
+| Member | Module | Review 3 Contributions |
+|---|---|---|
+| **Member 1 (Shubham)** | Preprocessing & Data | Root-relative paths, alert_id traceability, data dictionary, sample generator, 11 tests. |
+| **Member 2 (Saksham)** | Anomaly Detection | Isolation Forest baseline, LOF model comparison module, empirical metrics table, 8 tests. |
+| **Member 3 (Chinmay)** | Risk Scoring + SOC State | Canonical composite scoring, strict context validation, SOCState validation & aliases, 13 tests. |
+| **Member 4 (Tanu)** | Adaptive Triage & Evaluation | Canonical triage engine, invariant enforcement, sensitivity analysis, ground-truth metrics, 17 tests. |
+| **Member 5 (Firoz)** | Integration & Dashboard | End-to-end orchestrator, Review 3 4-tab Streamlit dashboard, CLI demo, clean repo health. |
