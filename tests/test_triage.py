@@ -99,3 +99,27 @@ def test_medium_risk_changes_with_capacity():
         overloaded_result.iloc[0]["triage_action"]
         == "DEFER"
     )
+
+def test_high_risk_alert_is_escalated_when_overloaded():
+    alerts = pd.DataFrame({
+        "alert_id": ["A1"],
+        "risk_score": [85],
+        "risk_level": ["HIGH"]
+    })
+
+    overloaded_soc = SOCState(
+        queue_size=100,
+        available_analysts=1,
+        current_workload=0.95,
+        investigation_capacity=5
+    )
+
+    result = triage_alerts(
+        alerts,
+        overloaded_soc
+    )
+
+    assert (
+        result.iloc[0]["triage_action"]
+        == "ESCALATE"
+    )

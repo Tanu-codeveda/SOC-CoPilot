@@ -1,6 +1,8 @@
 from dataclasses import dataclass
 import pandas as pd
 
+HIGH_CAPACITY_PRESSURE = 0.80
+MEDIUM_CAPACITY_PRESSURE = 0.50
 
 @dataclass
 class SOCState:
@@ -59,13 +61,13 @@ def triage_single_alert(
 
     if risk_level == "MEDIUM":
 
-        if pressure >= 0.80:
+        if pressure >= HIGH_CAPACITY_PRESSURE:
             return (
                 "DEFER",
                 "Medium-risk alert deferred because SOC capacity is severely constrained."
             )
 
-        if pressure >= 0.50:
+        if pressure >= MEDIUM_CAPACITY_PRESSURE:
             return (
                 "DEFER",
                 "Medium-risk alert deferred because SOC workload is high."

@@ -1,0 +1,7 @@
+scenario,method,total_alerts,resolved,deferred,escalated,alert_reduction,high_risk_coverage
+normal,baseline,10,2,0,8,0.2,1.0
+normal,capacity_aware,10,2,0,8,0.2,1.0
+busy,baseline,10,2,0,8,0.2,1.0
+busy,capacity_aware,10,2,4,4,0.6,1.0
+overloaded,baseline,10,2,0,8,0.2,1.0
+overloaded,capacity_aware,10,2,4,4,0.6,1.0
