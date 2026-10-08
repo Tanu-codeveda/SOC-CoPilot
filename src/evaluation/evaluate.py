@@ -256,10 +256,10 @@ def run_threshold_sensitivity_analysis(
         are subjected to the decision condition: (pressure >= threshold).
         - Robustness Plateau (threshold <= 0.90): For thresholds from 0.50 to 0.90,
           the policy is highly robust against parameter choices and consistently delivers
-          90.00% active escalation reduction.
+          active escalation reduction under load (71.43% reduction on the packaged sample).
         - Boundary Transition (threshold > 0.90): At threshold = 0.95 and 1.00,
           capacity pressure (0.90) is below the cutoff, so medium-risk deferral deactivates,
-          reverting to baseline escalation volume (55 escalations, 8.33% reduction).
+          reverting to baseline escalation volume (7 escalations, 0.00% reduction vs baseline).
         - Invariant Security Guarantee: High and Critical risk coverage remains strictly
           100.0% across all tested thresholds.
     """

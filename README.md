@@ -144,39 +144,49 @@ To evaluate unsupervised feature separability, Isolation Forest was benchmarked 
 
 The pipeline was executed across the standardized operational scenarios. The raw, unmanipulated metrics are recorded below:
 
-### A. Multi-Scenario Comparative Summary
+### A. Packaged 60-Alert Demonstration Results (Canonical Pipeline Output)
 
-| Method | Scenario | Workload | Queue | Capacity Pressure | Total Alerts | Escalated | Deferred | Resolved | Alert Reduction | High-Risk Coverage | Critical Coverage | False Positive Rate |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| **Baseline (Risk-Only)** | ALL | 0.00 | 0 | 0.00 | 60 | 55 | 0 | 5 | 8.33% | **100.0%** | **100.0%** | 83.33% |
-| **Proposed (Adaptive)** | **NORMAL** | 0.25 | 10 | 0.25 | 60 | 55 | 0 | 5 | 8.33% | **100.0%** | **100.0%** | 83.33% |
-| **Proposed (Adaptive)** | **BUSY** | 0.65 | 45 | 0.90 | 60 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** | **0.00%** |
-| **Proposed (Adaptive)** | **OVERLOADED** | 0.92 | 95 | 1.00 | 60 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** | **0.00%** |
+The master pipeline (`src/pipeline.py`), CLI demo (`examples/run_demo.py`), and Streamlit dashboard (`dashboard/app.py`) evaluate the standardized 60-alert reproducible package (`data/samples/sample_unsw.csv`). The canonical metrics across operational states are:
+
+| Method | Scenario | Workload | Queue | Capacity Pressure | Total Alerts | Escalated | Deferred | Resolved | Escalation Reduction vs Baseline | Non-Escalated Rate | High-Risk Coverage | Critical Coverage | False Positive Rate |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| **Baseline (Risk-Only)** | ALL | 0.00 | 0 | 0.00 | 60 | 7 | 0 | 53 | 0.00% | 88.33% | **100.0%** | **100.0%** | 3.33% |
+| **Proposed (Adaptive)** | **NORMAL** | 0.25 | 10 | 0.25 | 60 | 7 | 0 | 53 | 0.00% | 88.33% | **100.0%** | **100.0%** | 3.33% |
+| **Proposed (Adaptive)** | **BUSY** | 0.65 | 45 | 0.90 | 60 | 2 | 5 | 53 | **71.43%** | **96.67%** | **100.0%** | **100.0%** | **0.00%** |
+| **Proposed (Adaptive)** | **OVERLOADED** | 0.92 | 95 | 1.00 | 60 | 2 | 5 | 53 | **71.43%** | **96.67%** | **100.0%** | **100.0%** | **0.00%** |
 
 ### B. Robustness & Deferral Threshold Sensitivity Analysis (BUSY SOC)
 
 Evaluating candidate capacity pressure deferral thresholds $\theta \in [0.50, 1.00]$ under the BUSY operational scenario (Capacity Pressure $= 0.90$):
 
-| Threshold ($\theta$) | SOC Pressure | Escalated | Deferred | Resolved | Active Escalation Reduction % | High-Risk Coverage | Critical Coverage |
-|---|---|---|---|---|---|---|---|
-| **0.50** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
-| **0.60** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
-| **0.70** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
-| **0.80** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
-| **0.85** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
-| **0.90** | 0.90 | 6 | 49 | 5 | **90.00%** | **100.0%** | **100.0%** |
-| **0.95** | 0.90 | 55 | 0 | 5 | 8.33% | **100.0%** | **100.0%** |
-| **1.00** | 0.90 | 55 | 0 | 5 | 8.33% | **100.0%** | **100.0%** |
+| Threshold ($\theta$) | SOC Pressure | Escalated | Deferred | Resolved | Escalation Reduction vs Baseline | Non-Escalated Rate % | High-Risk Coverage | Critical Coverage |
+|---|---|---|---|---|---|---|---|---|
+| **0.50** | 0.90 | 2 | 5 | 53 | **71.43%** | **96.67%** | **100.0%** | **100.0%** |
+| **0.60** | 0.90 | 2 | 5 | 53 | **71.43%** | **96.67%** | **100.0%** | **100.0%** |
+| **0.70** | 0.90 | 2 | 5 | 53 | **71.43%** | **96.67%** | **100.0%** | **100.0%** |
+| **0.80** | 0.90 | 2 | 5 | 53 | **71.43%** | **96.67%** | **100.0%** | **100.0%** |
+| **0.85** | 0.90 | 2 | 5 | 53 | **71.43%** | **96.67%** | **100.0%** | **100.0%** |
+| **0.90** | 0.90 | 2 | 5 | 53 | **71.43%** | **96.67%** | **100.0%** | **100.0%** |
+| **0.95** | 0.90 | 7 | 0 | 53 | 0.00% | 88.33% | **100.0%** | **100.0%** |
+| **1.00** | 0.90 | 7 | 0 | 53 | 0.00% | 88.33% | **100.0%** | **100.0%** |
 
 #### Operational Interpretation:
-- **Robustness Plateau ($\theta \le 0.90$):** Because current SOC capacity pressure is 0.90 under the BUSY scenario, any deferral threshold set at or below 0.90 triggers medium-risk deferral. This wide plateau proves that the policy is robust to minor variations in threshold configuration, consistently delivering a 90.00% reduction in active escalations.
-- **Boundary Transition ($\theta > 0.90$):** When the threshold is set above capacity pressure ($\theta \in \{0.95, 1.00\}$), the policy deactivates deferral, cleanly illustrating the boundary condition where it reverts to baseline escalation volume (55 escalations).
+- **Robustness Plateau ($\theta \le 0.90$):** Because current SOC capacity pressure is 0.90 under the BUSY scenario, any deferral threshold set at or below 0.90 triggers medium-risk deferral. This wide plateau proves that the policy is robust to minor variations in threshold configuration, consistently delivering a **71.43% reduction in active escalations** (reducing active escalations from 7 down to 2).
+- **Boundary Transition ($\theta > 0.90$):** When the threshold is set above capacity pressure ($\theta \in \{0.95, 1.00\}$), the policy deactivates deferral, cleanly illustrating the boundary condition where it reverts to baseline escalation volume (7 escalations).
 - **Security Invariant Guarantee:** High-Risk Coverage and Critical-Risk Coverage remain invariant at strictly **100.0%** across both regimes.
+
+### C. Large-Scale Multi-Queue Benchmark Evaluation (`final_evaluation.py`)
+
+To statistically validate triage policy behavior beyond the 60-alert demonstration sample, `final_evaluation.py` executes a large-scale evaluation across **200 random queues of 200 alerts** ($N=40{,}000$ total simulated alert decisions) drawn from the 175,341-record UNSW-NB15 test set:
+- **Zero Label Leakage:** Risk scores are continuous empirical percentiles against the held-out normal baseline ($w_{\text{anomaly}}=1.0, w_{\text{severity}}=0.0, w_{\text{criticality}}=0.0$).
+- **Convergence:** Under operational load (BUSY/OVERLOADED), the capacity-aware policy achieves a stable **~45.9% immediate escalation reduction** by deferring medium-risk events.
+- **Safety Invariant:** 100% High-Risk Coverage and Critical-Risk Coverage are preserved across all 200 random queues with zero dropped high-severity threats.
 
 ### Key Research Findings:
 1. **Zero Dropped High/Critical Threats:** Under all operational conditions, High-Risk Coverage and Critical-Risk Coverage remain invariant at **100.0%**. No severe threats are compromised to achieve workload relief.
-2. **Mitigating Alert Fatigue:** In high-stress scenarios (BUSY and OVERLOADED), active escalation volume drops from 55 alerts to 6 alerts (**90.0% active escalation reduction**), immediately shielding analysts from low-confidence noise. (Note: this is an operational active escalation reduction metric, not a general classification accuracy metric).
-3. **Fragility of Risk-Only Baselines:** The static baseline escalates 91.7% of all incoming alerts indiscriminately, regardless of whether 1 or 10 analysts are on shift, leading to severe queue overflow and inevitable alert exhaustion.
+2. **Mitigating Alert Fatigue:** In high-stress scenarios (BUSY and OVERLOADED), active escalation volume drops from 7 alerts to 2 alerts (**71.43% active escalation reduction vs baseline** on the packaged demonstration), immediately shielding analysts from low-confidence noise. (Note: this is an operational active escalation reduction metric, not a general classification accuracy metric).
+3. **Fragility of Risk-Only Baselines:** The static baseline escalates indiscriminately (7/60 alerts in the sample, 11.7% of traffic) regardless of whether 1 or 5 analysts are on shift, leading to severe queue overflow and inevitable alert exhaustion during shift bottlenecks.
+4. **Model Selection Rationale:** Isolation Forest achieves linear time scaling $O(n)$ and supports standalone model persistence (inductive inference), outperforming transductive nearest-neighbor alternatives like LOF for real-time SOC stream processing.
 
 ---
 
