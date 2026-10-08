@@ -1,6 +1,8 @@
 # Data files
 data/raw/*.csv
 data/processed/*.csv
+data/processed/*.joblib
+data/processed/*.npy
 
 # Python environment
 venv/

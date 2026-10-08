@@ -59,6 +59,7 @@ def calculate_triage_metrics(results: pd.DataFrame) -> Dict[str, Any]:
 
     resolved = int((results["triage_action"] == ACTION_RESOLVE).sum())
     deferred = int((results["triage_action"] == ACTION_DEFER).sum())
+    escalated = int((results["triage_action"] == ACTION_ESCALATE).sum())
     handled = resolved + deferred
     alert_reduction = round(handled / total, 4)
     non_escalated_rate = alert_reduction

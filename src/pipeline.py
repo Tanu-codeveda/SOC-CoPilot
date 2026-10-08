@@ -48,7 +48,11 @@ from src.detection.anomaly_detector import (
     DEFAULT_MAX_SAMPLES,
 )
 from src.detection.model_comparison import compare_anomaly_models
-from src.triage.risk_scoring import score_and_classify_risk, BASELINE_SCORES_PATH
+from src.triage.risk_scoring import (
+    score_and_classify_risk,
+    BASELINE_SCORES_PATH,
+    DEFAULT_PERCENTILE_BANDS,
+)
 from src.soc.soc_state import get_all_scenarios
 from src.triage.triage_engine import triage_alerts, baseline_triage
 from src.evaluation.evaluate import evaluate_all_scenarios, run_threshold_sensitivity_analysis
