@@ -8,6 +8,13 @@ Responsibility:
     - Calculate composite risk scores without ground-truth label leakage
     - Assign standardized risk levels: LOW, MEDIUM, HIGH, CRITICAL
     - Provide operational explainability metrics
+    - Keep severity and asset criticality hooks OFF by default to eliminate label leakage
+
+LEAKAGE REMOVAL (Review 3):
+    - Ground-truth event_type (attack category) is NEVER read to calculate risk.
+    - Risk is strictly derived from the anomaly score.
+    - In operational mode, risk is the percentile of an alert's anomaly score
+      relative to the normal training baseline distribution (0.0 to 100.0).
 """
 
 from pathlib import Path

@@ -68,7 +68,7 @@ In this **Review 3** milestone, the system advances from the initial prototype t
 5. **Full Integration, Multi-Tab Dashboard & Verification (Member 5):**
    - 7-stage master backend pipeline (`src/pipeline.py`) generating full CSV artifacts.
    - Streamlit demonstrator (`dashboard/app.py`) featuring comparative KPIs, explainability viewer, model comparison table, and sensitivity analysis.
-   - Complete test suite passing with **50/50 unit and integration tests**.
+   - Complete test suite passing with **53/53 unit and integration tests**.
 
 ---
 
@@ -118,7 +118,7 @@ UNSW-NB15 Raw Flow Data
 │ Member 5: Integration & Visualization  │
 │ - End-to-End Orchestrator Pipeline     │
 │ - Interactive Streamlit Web Dashboard  │
-│ - Automated Test Suite (50 Tests)      │
+│ - Automated Test Suite (53 Tests)      │
 └────────────────────────────────────────┘
 ```
 
@@ -212,7 +212,7 @@ SOC-Copilot/
 │   │   └── generate_sample.py        # Reproducible stratified sample generator
 │   ├── detection/
 │   │   ├── anomaly_detector.py       # Primary Isolation Forest anomaly model
-│   │   └── model_comparison.py      # IF vs Local Outlier Factor benchmark
+│   │   └── model_comparison.py       # IF vs Local Outlier Factor benchmark
 │   ├── soc/
 │   │   └── soc_state.py              # SOCState dataclass, pressure calculation & scenarios
 │   ├── triage/
@@ -220,6 +220,7 @@ SOC-Copilot/
 │   │   ├── triage_engine.py          # Canonical adaptive triage engine & baseline
 │   │   └── capacity_triage.py        # Backward-compatibility adapter
 │   ├── evaluation/
+│   │   ├── benchmark_detector.py     # 10-seed reproducible detector evaluation
 │   │   └── evaluate.py               # Evaluation metrics & sensitivity analysis
 │   └── pipeline.py                   # Master end-to-end backend orchestrator
 │
@@ -264,19 +265,25 @@ Execute all 53 automated tests:
 python -m pytest -v
 ```
 
-### 3. Run the Backend Pipeline
+### 3. Run Reproducible Anomaly Detection Benchmark
+Verify the reported ROC-AUC and PR-AUC figures across 10 random seeds on the full test set:
+```bash
+python src/evaluation/benchmark_detector.py
+```
+
+### 4. Run the Backend Pipeline
 Execute the full 7-stage pipeline and generate processed artifacts:
 ```bash
 python src/pipeline.py
 ```
 
-### 4. Run the Terminal Demonstration
+### 5. Run the Terminal Demonstration
 Run the multi-scenario CLI benchmark:
 ```bash
 python examples/run_demo.py
 ```
 
-### 5. Launch the Streamlit Dashboard
+### 6. Launch the Streamlit Dashboard
 Launch the interactive web demonstration:
 ```bash
 streamlit run dashboard/app.py
@@ -293,3 +300,24 @@ streamlit run dashboard/app.py
 | **Member 3 (Chinmay)** | Risk Scoring + SOC State | Canonical composite scoring, strict context validation, SOCState validation & aliases, 13 tests. |
 | **Member 4 (Tanu)** | Adaptive Triage & Evaluation | Canonical triage engine, invariant enforcement, sensitivity analysis, ground-truth metrics, 17 tests. |
 | **Member 5 (Firoz)** | Integration & Dashboard | End-to-end orchestrator, Review 3 4-tab Streamlit dashboard, CLI demo, clean repo health. |
+
+---
+
+## 9. Review 3 Status & Project Outcomes
+
+### DELIVERED IN REVIEW 3:
+- [x] UNSW-NB15 preprocessing pipeline with persistent train-fitted encoder/scaler state (`joblib`) and strict test leakage prevention.
+- [x] Semi-supervised / One-class Isolation Forest (`max_samples=2048`, `n_estimators=100`) fit exclusively on normal training traffic (`label == 0`).
+- [x] Reproducible detector benchmark script (`benchmark_detector.py`) reporting 0.769 ± 0.009 ROC-AUC and 0.876 ± 0.007 PR-AUC on 175,341 test records across 10 random seeds.
+- [x] Anomaly-only percentile risk scoring calibrated against normal training baseline, eliminating ground-truth label leakage.
+- [x] `SOCState` operational capacity pressure model (`NORMAL`, `BUSY`, `OVERLOADED`).
+- [x] Capacity-aware adaptive triage engine with explainable reason logs and strict safety guarantees (100% HIGH/CRITICAL coverage).
+- [x] Comparative evaluation against risk-only baseline demonstrating significant immediate escalation reduction during workload saturation.
+- [x] 100% automated test suite pass rate (53/53 passing unit and integration tests).
+- [x] Interactive Streamlit demonstration dashboard and multi-scenario CLI demo.
+
+### FUTURE SCOPE:
+- [ ] Integration with enterprise SIEM/SOAR platforms (Splunk, Elastic SIEM) via real-time syslog/API connectors.
+- [ ] Multi-model anomaly ensemble incorporating autoencoders and Local Outlier Factor (LOF).
+- [ ] Reinforcement learning (e.g., contextual bandits) for dynamic, analyst-in-the-loop triage threshold adaptation.
+- [ ] Discrete-event simulation (SimPy) with empirical Poisson arrival bursts and analyst shift handover modeling.
