@@ -284,6 +284,15 @@ Worms & 130 & 0.684 & \textbf{0.738} \\
     \item \textbf{Detection Blind Spots:} Three categories---Reconnaissance ($0.477$), Fuzzers ($0.461$), and Shellcode ($0.367$)---exhibit AUC scores at or below a random coin flip. Comprising $25.0\%$ of all attacks, their network flow profiles blend indistinguishably into benign traffic when modeled without deep packet inspection.
 \end{itemize}
 
+\subsection{Operational Triage Metrics}
+Let $A$ denote the total set of evaluated alerts, $E$ the subset escalated to human tier-1 analysts, $D$ the deferred subset, and $H$ the subset classified as \texttt{HIGH} or \texttt{CRITICAL}. Triage effectiveness is governed by three operational indices:
+\begin{align}
+\text{ARR} &= \frac{|E_{\text{baseline}}| - |E_{\text{proposed}}|}{|E_{\text{baseline}}|} \times 100\% \label{eq:arr} \\
+\text{HRC} &= \frac{|E \cap H|}{|H|} \times 100\% \label{eq:hrc} \\
+\text{Precision} &= \frac{|E \cap Y^+|}{|E|}, \quad \text{Recall} = \frac{|E \cap Y^+|}{|A \cap Y^+|} \label{eq:pr}
+\end{align}
+where $Y^+$ denotes true-positive malicious alerts (evaluated strictly post-triage using ground truth for evaluation). The Alert Reduction Rate (ARR) quantifies active analyst workload relief, High-Risk Coverage (HRC) guarantees that no critical incidents are suppressed, and Precision/Recall trace the operational triage trade-off.
+
 \subsection{Static Batch Triage Evaluation}
 To evaluate operational triage across varying queue conditions, we simulated 200 independent Monte Carlo queues of 200 alerts drawn from the 175,341-record test split. Table~\ref{tab:static_triage} summarizes performance across three percentile cutoff configurations.
 
@@ -358,13 +367,14 @@ Table~\ref{tab:queue_sim} reveals two critical insights:
     \item \textbf{Adaptive Deferral Regulates Active Backlog Volume:} Proposed does not alter high-risk wait times relative to priority queuing; instead, its operational contribution is \textbf{backlog containment}. Under Load $1.5$ ($p=0.10$), active analyst queue depth drops from $1001.62$ to $\mathbf{826.75}$ (a $17.5\%$ reduction), safely storing $174.88$ medium-risk candidates in an aging holding pool until capacity recovers.
 \end{enumerate}
 
-\section{Scope and Limitations}
-Our experimental findings define clear operational boundaries:
-\begin{enumerate}
-    \item \textbf{Prevalence Discrepancy:} Real-world enterprise networks exhibit attack rates $<1\%$, whereas benchmark test data contains $68.1\%$ attacks. While our simulation validated the low-prevalence regime ($p=0.10$), production SOC calibration requires continuous baseline tuning.
-    \item \textbf{Unsupervised Detection Limits:} Flow-level anomaly detection fails to isolate stealthy reconnaissance and shellcode payloads. Anomaly models must operate as complementary filters alongside signature-based SIEM rules.
-    \item \textbf{Static Aging Parameters:} Deferral aging thresholds ($MAX\_DEFER=50$) are currently deterministic heuristics. Adaptive reinforcement learning could dynamically optimize aging schedules based on active shift rotations.
-\end{enumerate}
+\section{Challenges, Operational Scope, and Open Issues}
+Our empirical findings and architectural design delineate four primary operational boundaries:
+\begin{itemize}
+    \item \textbf{High-Volume Stream Scalability:} While Isolation Forest exhibits $O(n)$ linear inference time, production multi-gigabit SOC environments generate millions of flow records per minute. Processing high-frequency telemetry requires distributed stream buffering (e.g., Apache Kafka) to prevent ingestion latency.
+    \item \textbf{Dataset Prevalence Discrepancy:} In benchmark corpora such as UNSW-NB15, attack prevalence reaches $68.1\%$, whereas enterprise SOC networks observe true incident rates $\ll 1\%$. Although our Monte Carlo simulation validated the low-prevalence regime ($p = 0.10$), operational deployment requires continuous empirical calibration against clean enterprise baselines.
+    \item \textbf{Anomaly Detection Blind Spots:} Unsupervised and semi-supervised flow-level models struggle with stealthy evasion attacks, such as slow-and-low reconnaissance ($0.477$ AUC) and shellcode ($0.367$ AUC). Consequently, statistical anomaly detection cannot operate in isolation; it must serve as an intake filter layered over deterministic signature and heuristic correlation engines.
+    \item \textbf{Static Deferral Aging Parameters:} The current aging threshold ($\text{MAX\_DEFER} = 50$) and pressure cutoffs are deterministic rules. Future work should investigate reinforcement learning (e.g., contextual bandits) to dynamically adapt aging rates to shifting analyst rosters and fatigue levels.
+\end{itemize}
 
 \section{Conclusion and Future Work}
 SOC-CoPilot demonstrates that integrating real-time operational capacity into alert triage provides measurable resilience against alert fatigue. By utilizing train-only calibration and normal-baseline percentile scoring, our framework achieves an honest test ROC-AUC of $0.769 \pm 0.009$ on UNSW-NB15 while eliminating circular label leakage. Dynamic queue simulations prove that risk priority ordering is essential to eliminate high-risk investigation delays, while capacity-aware adaptive deferral successfully curtails active analyst queue volume by $17.5\%$ during severe surges.
