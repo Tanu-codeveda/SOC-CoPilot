@@ -1,4 +1,4 @@
-﻿"""
+"""
 Unit tests for Member 3: Risk Scoring Module (Review 3 Finalized)
 Run with: pytest tests/test_risk_scoring.py -v
 """
@@ -98,3 +98,22 @@ def test_score_and_classify_risk_wrapper(mock_anomaly_df):
     assert set(scored["risk_level"].unique()).issubset({
         RISK_LEVEL_LOW, RISK_LEVEL_MEDIUM, RISK_LEVEL_HIGH, RISK_LEVEL_CRITICAL
     })
+
+
+def test_risk_scoring_ignores_event_type():
+    """Verify that event_type (ground-truth label) is never read to calculate risk score."""
+    df_normal = pd.DataFrame({
+        "alert_id": [1],
+        "event_type": ["Normal"],
+        "anomaly_score": [0.75]
+    })
+    df_attack = pd.DataFrame({
+        "alert_id": [1],
+        "event_type": ["Shellcode"],
+        "anomaly_score": [0.75]
+    })
+    scored_normal = calculate_risk_score(df_normal)
+    scored_attack = calculate_risk_score(df_attack)
+    assert scored_normal["risk_score"].iloc[0] == scored_attack["risk_score"].iloc[0], (
+        "Risk score must be identical regardless of event_type (no ground-truth label leakage)"
+    )

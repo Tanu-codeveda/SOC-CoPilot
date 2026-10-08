@@ -1,10 +1,11 @@
 """
 anomaly_detector.py
-Member 2: Anomaly Detection Module
+Member 2: Anomaly Detection Module (Review 3 Finalized)
 SOC-CoPilot — Capacity-Aware Adaptive Threat Triage
 
 Responsibility:
-    - Train baseline anomaly detection model (Isolation Forest)
+    - Train baseline anomaly detection model (Isolation Forest, max_samples=2048)
+    - Fit on normal training baseline records (one-class / semi-supervised setup)
     - Predict anomaly flags (1 = normal inlier, -1 = anomalous outlier)
     - Calculate anomaly scores (-decision_function; higher = more anomalous)
     - Answer: "Does this security event look unusual?"
@@ -16,10 +17,6 @@ Output:
     DataFrame retaining original alert info with:
     - anomaly_prediction (1 or -1)
     - anomaly_score (continuous float, higher indicates higher anomaly)
-
-Scope for Review 2:
-    - Isolation Forest baseline model
-    - Standalone anomaly scoring without mixing in risk scoring or triage actions
 """
 
 from typing import List, Union
@@ -41,11 +38,12 @@ METADATA_COLUMNS = [
 DEFAULT_CONTAMINATION: float = 0.15
 DEFAULT_N_ESTIMATORS: int = 100
 DEFAULT_RANDOM_STATE: int = 42
+DEFAULT_MAX_SAMPLES: int = 2048
 
 
 def get_feature_columns(df: pd.DataFrame) -> List[str]:
     """
-    Extract the numeric feature columns to supply to the ML model,
+    Extract numeric feature columns to supply to the ML model,
     excluding metadata columns.
     """
     feature_columns = [
@@ -63,28 +61,47 @@ def train_anomaly_detector(
     df: pd.DataFrame,
     contamination: Union[str, float] = DEFAULT_CONTAMINATION,
     n_estimators: int = DEFAULT_N_ESTIMATORS,
+    max_samples: int = DEFAULT_MAX_SAMPLES,
     random_state: int = DEFAULT_RANDOM_STATE,
+    normal_only: bool = True
 ) -> IsolationForest:
     """
     Train an Isolation Forest anomaly detection model on preprocessed security events.
 
+    Review 3 tuned setup:
+        - normal_only=True: fits strictly on normal records (label == 0) if present.
+        - max_samples=2048: tuned tree sub-sample size (or len(X) if smaller).
+
     Args:
         df: Preprocessed DataFrame containing feature columns.
-        contamination: Expected anomaly ratio (default: 0.15).
+        contamination: Expected anomaly ratio (default: 0.15) or "auto".
         n_estimators: Number of decision trees in the forest (default: 100).
+        max_samples: Tree sub-sampling budget (default: 2048).
         random_state: Random seed for reproducibility (default: 42).
+        normal_only: Whether to fit on normal records only if label is present.
 
     Returns:
         Fitted IsolationForest model.
     """
     feature_columns = get_feature_columns(df)
-    X = df[feature_columns]
+
+    if normal_only and "label" in df.columns:
+        df_fit = df[df["label"] == 0]
+        if len(df_fit) == 0:
+            df_fit = df
+    else:
+        df_fit = df
+
+    X = df_fit[feature_columns]
 
     if not all(pd.api.types.is_numeric_dtype(X[col]) for col in feature_columns):
         raise ValueError("All feature columns passed to IsolationForest must be numeric.")
 
+    sample_size = min(max_samples, len(X))
+
     model = IsolationForest(
         n_estimators=n_estimators,
+        max_samples=sample_size,
         contamination=contamination,
         random_state=random_state
     )
@@ -135,17 +152,3 @@ def detect_anomalies(
     Complete end-to-end anomaly detection invocation for Member 2.
     """
     return predict_anomalies(model, df)
-
-
-if __name__ == "__main__":
-    import sys
-    from pathlib import Path
-    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from src.preprocessing.preprocess import load_and_preprocess_data
-
-    df = load_and_preprocess_data()
-    model = train_anomaly_detector(df)
-    detected = detect_anomalies(model, df)
-    print("Anomaly detection completed successfully.")
-    print("Detected shape:", detected.shape)
-    print(detected[["alert_id", "event_type", "anomaly_prediction", "anomaly_score"]].head())

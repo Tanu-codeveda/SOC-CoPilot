@@ -60,9 +60,9 @@ def calculate_triage_metrics(results: pd.DataFrame) -> Dict[str, Any]:
     resolved = int((results["triage_action"] == ACTION_RESOLVE).sum())
     deferred = int((results["triage_action"] == ACTION_DEFER).sum())
     escalated = int((results["triage_action"] == ACTION_ESCALATE).sum())
-
     handled = resolved + deferred
     alert_reduction = round(handled / total, 4)
+    non_escalated_rate = alert_reduction
     escalation_rate = round(escalated / total, 4)
 
     return {
@@ -70,7 +70,8 @@ def calculate_triage_metrics(results: pd.DataFrame) -> Dict[str, Any]:
         "resolved": resolved,
         "deferred": deferred,
         "escalated": escalated,
-        "alert_reduction": alert_reduction,
+        "non_escalated_rate": non_escalated_rate,
+        "alert_reduction": non_escalated_rate,  # Backward compatibility alias
         "escalation_rate": escalation_rate,
     }
 
@@ -216,12 +217,24 @@ def evaluate_all_scenarios(
         prop_metrics["active_escalation_reduction_pct"] = round(prop_metrics["alert_reduction"] * 100, 2)
         rows.append(prop_metrics)
 
+    # Compute explicit escalation reduction relative to baseline
+    base_esc = base_metrics["escalated"]
+    base_metrics["escalation_reduction_vs_baseline"] = 0.0
+    for row in rows[1:]:
+        if base_esc > 0:
+            red = (base_esc - row["escalated"]) / base_esc
+            row["escalation_reduction_vs_baseline"] = round(float(red), 4)
+        else:
+            row["escalation_reduction_vs_baseline"] = 0.0
+
     df_results = pd.DataFrame(rows)
+    # Reorder key columns to front
     lead_cols = [
         "method", "scenario", "soc_workload", "soc_queue", "available_analysts",
         "investigation_capacity", "capacity_pressure", "total_alerts", "escalated",
-        "deferred", "resolved", "active_escalation_reduction_pct", "high_risk_coverage",
-        "critical_risk_coverage"
+        "deferred", "resolved", "escalation_reduction_vs_baseline",
+        "active_escalation_reduction_pct", "non_escalated_rate", "alert_reduction",
+        "high_risk_coverage", "critical_risk_coverage"
     ]
     other_cols = [c for c in df_results.columns if c not in lead_cols]
     return df_results[lead_cols + other_cols]

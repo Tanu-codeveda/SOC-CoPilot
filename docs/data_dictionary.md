@@ -1,4 +1,4 @@
-﻿# Data Dictionary — UNSW-NB15 (SOC-CoPilot)
+# Data Dictionary — UNSW-NB15 (SOC-CoPilot)
 
 **Project:** SOC Copilot — Capacity-Aware Adaptive Threat Triage  
 **Review:** Review 3 Final Prototype  
@@ -30,9 +30,9 @@ Continuous and categorical network flow attributes preprocessed for anomaly dete
 | Column | Type | Description | Preprocessing Applied |
 |---|---|---|---|
 | `dur` | numeric | Record total duration | StandardScaler (mean 0, std 1) |
-| `proto` | categorical | Transaction protocol (`tcp`, `udp`, etc.) | LabelEncoder |
-| `service` | categorical | Network service (`http`, `ftp`, `dns`, etc.) | LabelEncoder |
-| `state` | categorical | Transaction state (`FIN`, `CON`, `INT`, etc.) | LabelEncoder |
+| `proto` | categorical | Transaction protocol (`tcp`, `udp`, etc.) | LabelEncoder / OrdinalEncoder |
+| `service` | categorical | Network service (`http`, `ftp`, `dns`, etc.) | LabelEncoder / OrdinalEncoder |
+| `state` | categorical | Transaction state (`FIN`, `CON`, `INT`, etc.) | LabelEncoder / OrdinalEncoder |
 | `spkts` / `dpkts` | numeric | Source-to-destination / destination-to-source packet count | StandardScaler |
 | `sbytes` / `dbytes` | numeric | Source-to-destination / destination-to-source byte count | StandardScaler |
 | `rate` | numeric | Packet transfer rate | StandardScaler |
@@ -95,3 +95,20 @@ Continuous and categorical network flow attributes preprocessed for anomaly dete
 | `risk_level` | categorical | `LOW`, `MEDIUM`, `HIGH`, `CRITICAL` | Standardized categorical risk tier | **DERIVED** (Risk thresholds) |
 | `triage_action` | categorical | `RESOLVE`, `DEFER`, `ESCALATE` | Final operational disposition | **POLICY** (Capacity-aware decision) |
 | `triage_reason` | string | Free text | Transparent, human-readable triage explanation | **POLICY** (Explainability engine) |
+
+---
+
+## 6. Preprocessing Transformations Applied
+
+| Step | Applied to |
+|---|---|
+| Missing value imputation (training median) | All numeric feature columns |
+| Missing value imputation ("unknown") | All categorical feature columns |
+| Duplicate row removal | Entire dataset |
+| Skewed distribution transformation (`log1p`) | Non-negative numeric features with skewness > 2.0 |
+| Ordinal / Label encoding (unseen values mapped safely) | `proto`, `service`, `state` |
+| Standard scaling (fit on train only) | All transformed feature columns |
+
+`alert_id`, `event_type`, and `label` are carried through unscaled/unencoded since they are metadata, not model input.
+
+> **CRITICAL ARCHITECTURAL CONTRACT**: `event_type` contains the ground-truth attack category (`attack_cat`). It is retained strictly as post-triage evaluation metadata. It must **NEVER** be used as an input feature to anomaly detection, risk scoring, or triage decision policies, as doing so introduces circular ground-truth label leakage into operational decisions.

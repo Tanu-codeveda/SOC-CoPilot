@@ -1,6 +1,14 @@
-﻿data/raw/*.csv
+# Data files
+data/raw/*.csv
 data/processed/*.csv
+data/processed/*.joblib
+data/processed/*.npy
+
+# Python environment
 venv/
 __pycache__/
 *.pyc
+*.pyo
+
+# Testing cache
 .pytest_cache/
