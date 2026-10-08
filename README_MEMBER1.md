@@ -83,8 +83,9 @@ directly. Specifically, it:
 | `label` | binary | Metadata — ground truth (0=normal, 1=attack), for evaluation only |
 | *(42 other columns)* | numeric | Model input features — encoded/scaled |
 
-`label` and `event_type` must **not** be used as model input features —
-doing so would be data leakage.
+`label` and `event_type` must **not** be used as model input features or triage inputs —
+doing so introduces circular ground-truth label leakage.
+
 
 ## 5. How to Run
 
@@ -116,7 +117,7 @@ python src/preprocessing/preprocess.py --use-sample
 ```bash
 python -m pytest tests/test_preprocess.py -v
 ```
-7 tests covering: required columns present, no missing values, unique
+8 tests covering: required columns present, no missing values, unique
 `alert_id`, no duplicate rows, alert traceability, feature columns are
 numeric, output/stats files save correctly.
 
@@ -133,7 +134,7 @@ numeric, output/stats files save correctly.
 | `test_output_saved_to_disk` | Output CSV writes correctly |
 | `test_stats_saved_to_disk` | Stats JSON writes correctly |
 
-All 7 pass. Full project test suite (33 tests across all 5 modules) also
+All 8 pass. Full project test suite (34 tests across all modules) also
 passes with this module integrated.
 
 ## 7. Known Limitations

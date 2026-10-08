@@ -1,4 +1,4 @@
-﻿# Dataset & Preprocessing Limitations — UNSW-NB15
+# Dataset & Preprocessing Limitations — UNSW-NB15
 
 **Project:** SOC Copilot — Capacity-Aware Adaptive Threat Triage  
 **Review:** Review 3 Final Prototype  
@@ -29,13 +29,11 @@ This document provides transparent, academically honest documentation of known d
 
 ## 2. Preprocessing Methodology & Design Decisions
 
-1. **StandardScaler & Train/Test Isolation:**  
-   - When training and evaluating on the split UNSW-NB15 dataset (`UNSW_NB15_training-set.csv` and `UNSW_NB15_testing-set.csv`), `StandardScaler` and categorical `LabelEncoder`s are **fit exclusively on the training set**.
-   - Test sets are transformed using the pre-fitted encoders and scaler parameters, strictly preventing data leakage across train and test boundaries.
-   - For standalone demonstration on the packaged sample (`data/samples/sample_unsw.csv`), the preprocessor fits directly on the sample to ensure immediate self-contained reproducibility without requiring external artifact loading.
+1. **Train-Only Preprocessing Calibration & Leakage Prevention:**  
+   Imputation medians, skewed column selection (`log1p`), categorical encoders, and `StandardScaler` are fit strictly on the training split (`UNSW_NB15_training-set.csv`) and persisted. Test splits and incoming alert streams are transformed using these frozen statistics, guaranteeing zero data leakage between train and test splits. For self-contained sample execution (`sample_unsw.csv`), the preprocessor fits directly on the sample when no training state exists.
 
 2. **Categorical Feature Encoding:**  
-   Categorical flow features (`proto`, `service`, `state`) are label-encoded to maintain a compact, fixed-dimensional feature vector (42 features) without the dimensionality explosion of one-hot encoding. While this introduces an artificial numerical ordering, it is well-suited for decision-tree partitioning in Isolation Forest.
+   Categorical flow features (`proto`, `service`, `state`) use ordinal / label encoding with unseen categories safely mapped to an unknown bin (or `-1`). This maintains a fixed 42-feature input matrix suitable for decision-tree partitioning in Isolation Forest without combinatorial dimensionality explosion.
 
 3. **Missing Value Imputation:**  
    Missing numeric values are imputed with median values (robust to heavy-tailed network distribution outliers); missing categorical strings are filled with `"unknown"`.

@@ -1,4 +1,4 @@
-﻿"""
+"""
 triage_engine.py
 Member 4: Capacity-Aware Threat Triage Module
 SOC-CoPilot — Capacity-Aware Adaptive Threat Triage
@@ -72,26 +72,17 @@ def triage_single_alert(
         )
 
     if normalized_level == RISK_LEVEL_HIGH:
-        if pressure >= HIGH_CAPACITY_PRESSURE_THRESHOLD:
-            return (
-                ACTION_ESCALATE,
-                f"High-risk alert ({risk_score:.1f}) escalated for analyst investigation despite elevated SOC workload (pressure: {pressure:.2f})."
-            )
         return (
             ACTION_ESCALATE,
-            f"High-risk alert ({risk_score:.1f}) escalated for prompt analyst investigation."
+            f"High-risk alert ({risk_score:.1f}) escalated for prompt analyst investigation (pressure: {pressure:.2f})."
         )
 
     if normalized_level == RISK_LEVEL_MEDIUM:
-        if pressure >= HIGH_CAPACITY_PRESSURE_THRESHOLD:
+        # Two operating regimes: constrained (pressure >= 0.50) vs unconstrained (pressure < 0.50)
+        if pressure >= MODERATE_CAPACITY_PRESSURE_THRESHOLD:
             return (
                 ACTION_DEFER,
-                f"Medium-risk alert ({risk_score:.1f}) deferred because SOC capacity is severely constrained (pressure: {pressure:.2f} >= {HIGH_CAPACITY_PRESSURE_THRESHOLD})."
-            )
-        elif pressure >= MODERATE_CAPACITY_PRESSURE_THRESHOLD:
-            return (
-                ACTION_DEFER,
-                f"Medium-risk alert ({risk_score:.1f}) deferred due to moderate SOC workload (pressure: {pressure:.2f} >= {MODERATE_CAPACITY_PRESSURE_THRESHOLD})."
+                f"Medium-risk alert ({risk_score:.1f}) deferred due to elevated SOC workload (pressure: {pressure:.2f} >= {MODERATE_CAPACITY_PRESSURE_THRESHOLD})."
             )
         else:
             return (
