@@ -1,0 +1,432 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\begin{document}
+
+\title{SOC-CoPilot: A Capacity-Aware Adaptive Threat Triage Framework for Dynamic Security Operations Centers}
+
+\author{
+\IEEEauthorblockN{
+Shubham Patel\IEEEauthorrefmark{1},
+Chinmay Jain\IEEEauthorrefmark{1},
+Saksham Jain\IEEEauthorrefmark{1},
+Tanu Gowda\IEEEauthorrefmark{1},
+Firoz Ahmad Khan\IEEEauthorrefmark{1}, and
+Dr. Vandana Shakya\IEEEauthorrefmark{2}
+}
+\IEEEauthorblockA{
+School of Computing Science and Engineering, VIT Bhopal University, Bhopal, Madhya Pradesh, India\\
+\IEEEauthorrefmark{1}Student Authors: \{shubham.25bce10763, chinmay.25bce10776, saksham.25bce10787, tanu.25bce10493, firoz.25bce11204\}@vitbhopal.ac.in\\
+\IEEEauthorrefmark{2}Project Supervisor: vandanashakya@vitbhopal.ac.in
+}
+}
+
+\maketitle
+
+\begin{abstract}
+Security Operations Centers (SOCs) face severe alert fatigue caused by conventional triage mechanisms that prioritize threats strictly by static risk scores while ignoring fluctuating analyst shift capacities and active queue backlogs.
+We present SOC-CoPilot, an adaptive alert triage framework that couples a semi-supervised one-class Isolation Forest anomaly detector with dynamic operational capacity modeling across unconstrained and constrained load regimes.
+Evaluated on 175,341 records of the UNSW-NB15 benchmark with leak-free train-only calibration, our tuned detector achieves a test ROC-AUC of $0.769 \pm 0.009$ and PR-AUC of $0.876 \pm 0.007$, recovering actionable signal where unsupervised models fit on uncurated data fail (ROC-AUC $0.368$), while honestly delineating critical blind spots in stealthy attack families.
+Through discrete-time dynamic queue simulations under surge loads, we demonstrate that risk priority ordering is necessary and sufficient to eliminate high-risk investigation delays (reducing median wait times from $102.56$ to $0.00$ steps), whereas capacity-aware adaptive deferral regulates active analyst queue volume by absorbing $17.5\%$ of lower-tier backlogs into an aged holding pool.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Security Operations Center, alert triage, alert fatigue, anomaly detection, Isolation Forest, capacity-aware scheduling, queue simulation, UNSW-NB15.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Modern Security Operations Centers (SOCs) ingest millions of telemetry events daily from intrusion detection systems (IDS), firewalls, and endpoint sensors. Qualitative field studies demonstrate that upwards of $90\%$ of security alarms represent false positives or benign operational anomalies, inflicting chronic cognitive fatigue and high analyst attrition~\cite{sundaramurthy2015human, alahmadi2022perspectives}. While machine learning has substantially advanced statistical pattern classification, high-accuracy classifiers inadvertently worsen alert backlogs when deployed without intake governance~\cite{sommer2010outside}. Prior intrusion detection systems achieved $96.92\%$ accuracy on KDD Cup 99~\cite{shakya2017feature}, $97.02\%$ on UNSW-NB15 using PCA-DCNN architectures~\cite{shakya2024pca}, and $98.85\%$ on web traffic using support vector classifiers~\cite{shakya2026iwsar}. Nevertheless, these frameworks terminate at detection, transferring the operational burden of alert triage directly to human operators.
+
+Conventional triage pipelines prioritize alerts through static score cutoffs: every event exceeding an arbitrary threshold is escalated for tier-1 investigation. This paradigm fundamentally dissociates alert risk from organizational capacity. Threat risk reflects the characteristics of an incoming network event; operational capacity characterizes the availability and service rate of the receiving human team. Consequently, fixed thresholds that function adequately during fully staffed off-peak periods cause catastrophic queue overflow during operational surges, shift transitions, or analyst absences.
+
+This paper addresses the core research question: \textit{How should alert triage adapt when analyst capacity, queue size, and workload change dynamically, rather than adapting solely to changes in threat risk?} To resolve this question, we design and evaluate SOC-CoPilot, an end-to-end framework that unifies anomaly detection, leak-free percentile risk calibration, and capacity-aware dispatching with deterministic explainability.
+
+The primary contributions of this work are:
+\begin{enumerate}
+    \item \textbf{Leakage-Free Semi-Supervised Baseline:} We construct a rigorous data processing and anomaly detection pipeline on UNSW-NB15. Fitting an Isolation Forest on clean normal training baseline records with skewed feature log-transforms achieves a test ROC-AUC of $0.769 \pm 0.009$ over 10 random seeds. In contrast, standard unsupervised fitting on uncurated attack-heavy training data collapses to an ROC-AUC of $0.368$.
+    \item \textbf{Leak-Free Percentile Risk Scoring:} We eliminate ground-truth label dependencies from triage scoring by formulating risk as the empirical cumulative distribution percentile of an alert's anomaly score against held-out normal baseline events, establishing two distinct operating regimes (unconstrained vs. constrained).
+    \item \textbf{Dual Static and Dynamic Queue Evaluation:} We evaluate the triage policy across 200 Monte Carlo queues of 200 alerts on the full test set, accompanied by a discrete-time queue simulation ($T=500$, $S=4$ capacity per step, 8 replications). We demonstrate that risk priority queuing eliminates high-risk alert starvation, while capacity-aware deferral reduces immediate active queue volume by up to $17.5\%$ under severe overload.
+\end{enumerate}
+
+The remainder of this paper is organized as follows: Section~II reviews related literature. Section~III details the SOC-CoPilot methodology and decision logic. Section~IV outlines dataset characteristics and preprocessing. Section~V presents empirical detector tuning, static triage, and dynamic queue simulation results. Section~VI addresses operational limitations, and Section~VII concludes the paper.
+
+\section{Related Work}
+
+\subsection{Intrusion Detection Benchmarks}
+Benchmark datasets are central to intrusion detection evaluation. Legacy corpora such as KDD Cup 99 and NSL-KDD contain artificial traffic distributions, synthetic generation artifacts, and redundant connection records~\cite{tavallaee2009detailed}. The UNSW-NB15 dataset addressed these deficiencies by synthesizing realistic modern normal behavior with synthetic attack families via the IXIA PerfectStorm platform~\cite{moustafa2015unsw}. Detailed statistical analyses confirm that UNSW-NB15 exhibits a more complex, non-linear decision boundary than earlier benchmarks~\cite{moustafa2016evaluation}. Modern corpora such as CIC-IDS2017 introduced contemporary application-layer traces~\cite{sharafaldin2018toward}. We select UNSW-NB15 due to its standardized multi-family attack taxonomy and established evaluation splits.
+
+\subsection{Machine Learning Intrusion Detection}
+Supervised learning paradigms dominate literature. Shakya and Makwana applied DBSCAN clustering, genetic algorithms, and Sequential Minimal Optimization to achieve $96.92\%$ accuracy on KDD Cup 99~\cite{shakya2017feature}. Subsequent studies demonstrated online passive-aggressive learning on sensor networks~\cite{shakya2025enhancing}, deep neural networks on WSNs~\cite{shakya2025deep}, and hybrid PCA-DCNN models on UNSW-NB15~\cite{shakya2024pca}. While supervised models achieve high accuracy on known patterns, they depend heavily on labeled attacks and struggle to detect zero-day variants. 
+
+Unsupervised and semi-supervised anomaly detection models, notably Isolation Forest~\cite{liu2008isolation}, isolate anomalies through recursive random axis-aligned partitioning without requiring labeled anomaly distributions~\cite{chandola2009anomaly}. Sommer and Paxson emphasized that machine learning models frequently fail in enterprise operations because evaluation designs omit downstream operational triage costs~\cite{sommer2010outside}.
+
+\subsection{Alert Triage and Operational Governance}
+Sundaramurthy et al. developed human-capital models formalizing analyst burnout as a consequence of sustained operational oversubscription~\cite{sundaramurthy2015human}. Alahmadi et al. revealed that tier-1 analysts frequently deploy ad-hoc heuristic shortcuts to discard alerts when backlogs surge~\cite{alahmadi2022perspectives}. Graph-based architectures, such as NoDoze, prune false alarms by analyzing provenance execution DAGs~\cite{hassan2019nodoze}. However, graph triage requires deep kernel audit tracing and remains capacity-agnostic. Simultaneously, surveys by Arp et al. and Kaufman et al. identified widespread data snooping and target leakage in security evaluation~\cite{arp2022dos, kaufman2012leakage}, necessitating strict architectural isolation between operational features and evaluation metadata.
+
+Table~\ref{tab:comparison} positions SOC-CoPilot against established triage paradigms.
+
+\begin{table*}[t]
+\centering
+\caption{Comparison of Alert Prioritization Paradigms and SOC-CoPilot}
+\label{tab:comparison}
+\begin{tabular}{lllll}
+\toprule
+\textbf{Technique} & \textbf{Core Strengths} & \textbf{Operational Limitations} & \textbf{Capacity-Aware?} & \textbf{Explainable?} \\
+\midrule
+Signature / Rule-based IDS & Deterministic; microsecond latency & Severe alert fatigue; high false positive rate & No & Partial (Rule ID) \\
+Supervised Classifiers~\cite{shakya2017feature, shakya2026iwsar} & High accuracy on known attack signatures & Fails on zero-days; static ranking ignores backlog & No & No (Black-box) \\
+Deep Neural Frameworks~\cite{shakya2024pca, shakya2025deep} & High-dimensional non-linear representations & High inference latency; opaque decision logic & No & No \\
+Provenance Graph Triage~\cite{hassan2019nodoze} & Contextualizes events via OS causal graphs & Requires endpoint kernel tracing; static prioritization & No & Partial (Sub-graphs) \\
+Static Risk Thresholding & Straightforward operational deployment & Saturated queues drop/delay high-severity threats & No & Partial (Score-only) \\
+\textbf{Proposed SOC-CoPilot} & \textbf{Dynamically balances risk with queue capacity} & \textbf{Requires calibrated normal baseline distribution} & \textbf{Yes} & \textbf{Yes (Explicit rule)} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Proposed Methodology}
+
+\subsection{System Overview}
+SOC-CoPilot is structured as an end-to-end six-stage pipeline:
+\begin{enumerate}
+    \item \textbf{Leakage-Free Preprocessing:} Raw connection flows are parsed, cleaned, and transformed using statistics calibrated strictly on training records.
+    \item \textbf{Tuned Anomaly Detection:} A semi-supervised Isolation Forest ($max\_samples=2048$, $log1p$ transforms) computes anomaly scores $s(x)$.
+    \item \textbf{Percentile Risk Scoring:} Anomaly scores are mapped to a calibrated percentile score $R \in [0, 100]$ relative to held-out normal baseline events.
+    \item \textbf{SOC Capacity State Modeling:} Operational telemetry ($N, \mu, Q, Q_{max}$) computes instantaneous capacity pressure $\rho$.
+    \item \textbf{Capacity-Aware Adaptive Triage:} Dispatches deterministic \texttt{RESOLVE}, \texttt{DEFER}, or \texttt{ESCALATE} actions with contextual explainability strings.
+    \item \textbf{Multi-Scenario Evaluation \& Dashboard:} Emits audit logs and streams alerts to an interactive Streamlit console.
+\end{enumerate}
+
+\subsection{Tuned Anomaly Detection and Calibrated Risk}
+The Isolation Forest algorithm constructs an ensemble of $T$ isolation trees ($h_t$) via recursive partitioning on random feature split values~\cite{liu2008isolation}. For a connection vector $x$ and sample size $n$, the raw anomaly score is:
+\begin{equation}
+s(x, n) = 2^{-\frac{\mathbb{E}[h(x)]}{c(n)}}
+\end{equation}
+where $\mathbb{E}[h(x)]$ is the average path depth across all trees, and $c(n)$ is the average path length of an unsuccessful search in a binary search tree:
+\begin{equation}
+c(n) = 2\left(\ln(n - 1) + 0.5772156649\right) - \frac{2(n - 1)}{n}
+\end{equation}
+
+In SOC-CoPilot, scoring convention utilizes the negative decision function $s^*(x) = -f(x)$, where larger values denote greater abnormality. Rather than applying per-batch min-max normalization (which makes an alert's score circularly dependent on co-arriving alerts), we calibrate risk against a held-out set of $M$ clean normal baseline events $B = \{b_1, \dots, b_M\}$. The risk score $R(x)$ is defined as the empirical cumulative distribution percentile:
+\begin{equation}
+R(x) = 100 \times \frac{1}{M} \sum_{i=1}^M \mathbb{I}(b_i \le s^*(x))
+\end{equation}
+Percentile risk scores are mapped into standardized tiers via empirical cutoff bands $(\tau_{med}, \tau_{high}, \tau_{crit})$: \texttt{LOW} ($R < \tau_{med}$), \texttt{MEDIUM} ($\tau_{med} \le R < \tau_{high}$), \texttt{HIGH} ($\tau_{high} \le R < \tau_{crit}$), and \texttt{CRITICAL} ($R \ge \tau_{crit}$). Default bands are parameterized at $(90.0, 97.0, 99.5)$.
+
+\subsection{Dynamic SOC Capacity Modeling}
+We characterize the operational state of the SOC at time $t$ via active analyst staffing $N$, shift investigation capacity $C_{shift}$, pending queue depth $Q$, and current analyst utilization $W \in [0.0, 1.0]$. Queue saturation is defined as:
+\begin{equation}
+\rho_{queue} = \min\left(\frac{Q}{C_{shift}}, 1.0\right)
+\end{equation}
+The unified capacity pressure index $\rho \in [0.0, 1.0]$ is formulated as:
+\begin{equation}
+\rho = \begin{cases}
+1.0, & \text{if } N = 0 \\
+\max(\rho_{queue}, W), & \text{if } N > 0
+\end{cases}
+\end{equation}
+This formulation delineates two distinct operational regimes:
+\begin{itemize}
+    \item \textbf{Unconstrained Regime ($\rho < 0.50$):} Adequate analyst bandwidth exists; all non-trivial threats are investigated immediately.
+    \item \textbf{Constrained Regime ($\rho \ge 0.50$):} Severe queue congestion or high workload forces active triage intervention.
+\end{itemize}
+
+\subsection{Adaptive Triage Policy}
+Algorithm~\ref{alg:triage} formalizes the capacity-aware decision logic. \texttt{LOW} risk alerts are automatically resolved to prevent alert fatigue. \texttt{CRITICAL} and \texttt{HIGH} alerts bypass capacity checks unconditionally as a strict safety override. \texttt{MEDIUM} alerts adapt dynamically: escalated under unconstrained capacity ($\rho < 0.50$), but redirected to a deferred pool under constrained conditions ($\rho \ge 0.50$).
+
+\begin{algorithm}[t]
+\caption{Capacity-Aware Adaptive Threat Triage Logic}
+\label{alg:triage}
+\begin{algorithmic}[1]
+\REQUIRE Alert $a$ with risk score $R_a$, risk level $L_a$; State vector $(N, W, Q, C_{shift})$
+\ENSURE Triage action $d_a \in \{\text{RESOLVE}, \text{DEFER}, \text{ESCALATE}\}$, Reason $r_a$
+\STATE Calculate capacity pressure $\rho \leftarrow \text{Pressure}(N, W, Q, C_{shift})$
+\IF{$L_a = \text{CRITICAL}$}
+    \STATE $d_a \leftarrow \text{ESCALATE}$
+    \STATE $r_a \leftarrow \text{"Critical alert escalated unconditionally"}$
+\ELSIF{$L_a = \text{HIGH}$}
+    \STATE $d_a \leftarrow \text{ESCALATE}$
+    \STATE $r_a \leftarrow \text{"High-risk alert escalated for prompt investigation"}$
+\ELSIF{$L_a = \text{MEDIUM}$}
+    \IF{$\rho \ge 0.50$}
+        \STATE $d_a \leftarrow \text{DEFER}$
+        \STATE $r_a \leftarrow \text{"Medium alert deferred due to capacity pressure } \rho \ge 0.50\text{"}$
+    \ELSE
+        \STATE $d_a \leftarrow \text{ESCALATE}$
+        \STATE $r_a \leftarrow \text{"Medium alert escalated: capacity available } \rho < 0.50\text{"}$
+    \ENDIF
+\ELSE
+    \STATE $d_a \leftarrow \text{RESOLVE}$
+    \STATE $r_a \leftarrow \text{"Low-risk alert resolved automatically"}$
+\ENDIF
+\RETURN $(d_a, r_a)$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Interactive Operational Dashboard}
+To support live demonstration, an administrative interface was implemented in Streamlit (\texttt{dashboard/app.py}). Analysts and supervisors can manipulate staffing sliders, inspect active queue shifts, toggle preset operational conditions (\texttt{NORMAL}, \texttt{BUSY}, \texttt{OVERLOADED}), and observe real-time decision flipping on alert streams.
+
+\section{Dataset and Preprocessing}
+
+\subsection{UNSW-NB15 Characteristics}
+Evaluations utilize the UNSW-NB15 dataset~\cite{moustafa2015unsw}. The dataset provides 45 columns per record, consisting of 42 numerical/categorical features and 3 metadata attributes (\texttt{id}, \texttt{attack\_cat}, \texttt{label}). Table~\ref{tab:dataset_splits} summarizes the distribution across official benchmark splits.\footnote{In the official Kaggle mirror, the 82,332-record file is designated as \texttt{training-set} and the 175,341-record file as \texttt{testing-set}, reversing the proportions reported in the dataset's original introductory paper.}
+
+\begin{table}[ht]
+\centering
+\caption{UNSW-NB15 Attack Category Distribution Across Benchmark Splits}
+\label{tab:dataset_splits}
+\begin{tabular}{lrr}
+\toprule
+\textbf{Category} & \textbf{Training Split} & \textbf{Testing Split} \\
+\midrule
+Normal & 37,000 & 56,000 \\
+Generic & 18,871 & 40,000 \\
+Exploits & 11,132 & 33,393 \\
+Fuzzers & 6,062 & 18,184 \\
+DoS & 4,089 & 12,264 \\
+Reconnaissance & 3,496 & 10,491 \\
+Analysis & 677 & 2,000 \\
+Backdoor & 583 & 1,746 \\
+Shellcode & 378 & 1,133 \\
+Worms & 44 & 130 \\
+\midrule
+\textbf{Total Records} & \textbf{82,332} & \textbf{175,341} \\
+\textbf{Attack Prevalence} & \textbf{55.1\%} & \textbf{68.1\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Train-Only Preprocessing Calibration}
+To ensure zero data leakage, all transformation parameters are calibrated exclusively on training data and persisted:
+\begin{enumerate}
+    \item \textbf{Metadata Isolation:} \texttt{alert\_id} (mapped from raw \texttt{id}), \texttt{event\_type} (\texttt{attack\_cat}), and \texttt{label} are isolated from feature matrices.
+    \item \textbf{Median Imputation:} Missing numeric values are imputed using column medians computed strictly from training records.
+    \item \textbf{Skewness Mitigation ($\log1p$):} Non-negative features exhibiting training skewness $> 2.0$ (e.g., packet bytes, flow load) are transformed via $\log(1 + x)$. Because Isolation Forest selects split thresholds uniformly between feature minimums and maximums, heavy-tailed outliers otherwise squander tree splits.
+    \item \textbf{Ordinal Encoding:} Categorical attributes (\texttt{proto}, \texttt{service}, \texttt{state}) are mapped using an ordinal encoder fit on training categories, with unseen test values assigned to $-1$.
+    \item \textbf{Standard Scaling:} Features are standardized via StandardScaler fit on training features. (Note: While tree partitioning is invariant to linear rescaling, scaling is retained for pipeline interoperability with distance-based estimators).
+\end{enumerate}
+
+\section{Experimental Results and Discussion}
+
+\subsection{Stage 1: Validation-Guided Detector Tuning}
+Candidate detectors were evaluated on a 70/30 stratified validation split of the training file ($57,632$ fit records, $24,700$ validation records; test split untouched). Six candidate configurations fit on normal records were compared:
+\begin{itemize}
+    \item \textbf{IF-default:} $max\_samples=256$, raw features (Val AUC: $0.741$).
+    \item \textbf{IF-2048:} $max\_samples=2048$, raw features (Val AUC: $0.773$).
+    \item \textbf{IF-default+log:} $max\_samples=256$, $\log1p$ (Val AUC: $0.767$).
+    \item \textbf{IF-2048+log:} $max\_samples=2048$, $\log1p$ (Val AUC: $\mathbf{0.803}$).
+    \item \textbf{PCA Reconstruction:} $95\%$ variance, raw features (Val AUC: $0.779$).
+    \item \textbf{PCA+log:} $95\%$ variance, $\log1p$ (Val AUC: $0.768$).
+\end{itemize}
+\textbf{IF-2048+log} achieved the highest validation ROC-AUC ($0.803$) and was frozen as the selected detector.
+
+\begin{table}[ht]
+\centering
+\caption{Detector Performance on the Full UNSW-NB15 Test Split (175,341 Records)}
+\label{tab:detector_eval}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Detector Setup} & \textbf{Test ROC-AUC} & \textbf{Test PR-AUC} & \textbf{Prec.@Top 10\%} \\
+\midrule
+Unsupervised IF (All Train) & $0.368$ & $0.603$ & $0.812$ \\
+One-Class IF (Defaults) & $0.729 \pm 0.009$ & $0.846 \pm 0.007$ & $0.935 \pm 0.011$ \\
+\textbf{Tuned IF-2048+log (Selected)} & $\mathbf{0.769 \pm 0.009}$ & $\mathbf{0.876 \pm 0.007}$ & $\mathbf{0.966 \pm 0.009}$ \\
+\midrule
+\textit{Supervised Random Forest}$^*$ & \textit{0.981} & \textit{0.991} & \textit{0.998} \\
+\bottomrule
+\multicolumn{4}{l}{$^*$Supervised reference trained with labels; provided strictly as an upper-bound signal reference.}
+\end{tabular}
+\end{table}
+
+As shown in Table~\ref{tab:detector_eval}, fitting Isolation Forest on uncurated training data fails completely (ROC-AUC $0.368$), rating attacks as more normal than benign flows due to the $55.1\%$ attack contamination. The tuned one-class model recovers strong signal ($0.769 \pm 0.009$ ROC-AUC, $0.876 \pm 0.007$ PR-AUC across 10 random seeds), delivering a $+0.040$ gain over default parameterization.
+
+\subsection{Per-Family Attack Breakdown and Blind Spots}
+Table~\ref{tab:family_auc} provides an honest decomposition of detection capability across individual attack categories.
+
+\begin{table}[ht]
+\centering
+\caption{ROC-AUC of Individual Attack Families Against Normal Traffic}
+\label{tab:family_auc}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Attack Category} & \textbf{Test Records} & \textbf{IF-Default} & \textbf{IF-2048+log} \\
+\midrule
+Generic & 40,000 & 0.965 & \textbf{0.977} \\
+Analysis & 2,000 & 0.773 & \textbf{0.802} \\
+DoS & 12,264 & 0.733 & \textbf{0.796} \\
+Backdoor & 1,746 & 0.701 & \textbf{0.776} \\
+Exploits & 33,393 & 0.697 & \textbf{0.772} \\
+Worms & 130 & 0.684 & \textbf{0.738} \\
+\midrule
+\textit{Reconnaissance} & 10,491 & 0.434 & \textit{0.477} \\
+\textit{Fuzzers} & 18,184 & 0.464 & \textit{0.461} \\
+\textit{Shellcode} & 1,133 & 0.338 & \textit{0.367} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Honest Analysis of Findings:}
+\begin{itemize}
+    \item \textbf{Aggregate Metric Driver:} Generic attacks represent $33.5\%$ of all test attacks and score $0.977$ ROC-AUC, heavily bolstering aggregate metrics.
+    \item \textbf{Detection Blind Spots:} Three categories---Reconnaissance ($0.477$), Fuzzers ($0.461$), and Shellcode ($0.367$)---exhibit AUC scores at or below a random coin flip. Comprising $25.0\%$ of all attacks, their network flow profiles blend indistinguishably into benign traffic when modeled without deep packet inspection.
+\end{itemize}
+
+\subsection{Static Batch Triage Evaluation}
+To evaluate operational triage across varying queue conditions, we simulated 200 independent Monte Carlo queues of 200 alerts drawn from the 175,341-record test split. Table~\ref{tab:static_triage} summarizes performance across three percentile cutoff configurations.
+
+\begin{table}[ht]
+\centering
+\caption{Static Triage Metrics Across 200 Random Queues of 200 Test Alerts (Mean $\pm$ Std)}
+\label{tab:static_triage}
+\resizebox{\columnwidth}{!}{
+\begin{tabular}{llccc}
+\toprule
+\textbf{Percentile Bands} & \textbf{Method / State} & \textbf{Escalated Share} & \textbf{Attack Recall} & \textbf{Precision} \\
+\midrule
+\multirow{2}{*}{\textbf{Bands 90/97/99.5}} & Baseline / Normal & $0.373 \pm 0.034$ & $0.481 \pm 0.044$ & $0.879 \pm 0.038$ \\
+ & Busy / Overloaded & $0.242 \pm 0.029$ & $0.334 \pm 0.040$ & $0.941 \pm 0.033$ \\
+\midrule
+\multirow{2}{*}{\textbf{Bands 80/95/99}} & Baseline / Normal & $0.510 \pm 0.035$ & $0.644 \pm 0.044$ & $0.860 \pm 0.036$ \\
+ & Busy / Overloaded & $0.292 \pm 0.033$ & $0.389 \pm 0.041$ & $0.908 \pm 0.035$ \\
+\midrule
+\multirow{2}{*}{\textbf{Bands 95/99/99.9}} & Baseline / Normal & $0.292 \pm 0.033$ & $0.389 \pm 0.041$ & $0.908 \pm 0.035$ \\
+ & Busy / Overloaded & $0.146 \pm 0.024$ & $0.208 \pm 0.034$ & $0.970 \pm 0.025$ \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+Under capacity pressure (Bands 90/97/99.5), deferring \texttt{MEDIUM} alerts reduces analyst escalations by $35.1\%$ ($0.373 \rightarrow 0.242$), improving precision to $94.1\%$ at the expense of a $14.7\%$ decrease in attack recall. 
+
+\textbf{Core Equivalence Finding:} Under static evaluation, the capacity-aware policy under pressure escalates exactly the \texttt{HIGH} and \texttt{CRITICAL} alerts. Notice that Baseline at Bands 95/99/99.9 yields performance identical to Busy at Bands 80/95/99 ($0.292$ escalated, $0.389$ recall, $0.908$ precision). Thus, in static batches, capacity-aware deferral functions identically to raising the risk threshold.
+
+\subsection{Dynamic Discrete-Time Queue Simulation}
+To evaluate whether adaptive deferral provides unique advantages beyond threshold raising, we conducted a discrete-time queue simulation ($T=500$ steps, $S=4$ analyst investigations per step, backlog pressure window $W=10$, deferral threshold $\tau=0.5$, aging promotion after $50$ steps, 8 replications). Three methods were compared across arrival loads $\lambda \in \{0.7, 1.0, 1.5\}$:
+\begin{enumerate}
+    \item \textbf{Baseline FIFO:} Escalates all Medium/High/Critical alerts; processed first-come-first-served.
+    \item \textbf{Baseline Priority:} Same escalations; processed in strict descending order of risk score.
+    \item \textbf{Proposed SOC-CoPilot:} High/Critical prioritized; Medium deferred when $\rho \ge 0.50$ and promoted after 50 steps.
+\end{enumerate}
+
+\begin{table*}[t]
+\centering
+\caption{Discrete-Time Queue Simulation Performance Across Load Regimes ($S=4$ Investigations/Step, 8 Replications)}
+\label{tab:queue_sim}
+\begin{tabular}{clcccccc}
+\toprule
+\textbf{Load} & \textbf{Method} & \textbf{Attacks Timely} & \textbf{Attacks Investigated} & \textbf{High-Wait Median} & \textbf{High-Wait p95} & \textbf{Active Backlog} & \textbf{Deferred Pool} \\
+\midrule
+\multicolumn{8}{c}{\textit{Low-Prevalence Scenario: Attack Share $p = 0.100$}} \\
+\midrule
+\multirow{3}{*}{\textbf{0.7}} & Baseline FIFO & $0.50 \pm 0.02$ & $0.50 \pm 0.02$ & $0.00 \pm 0.00$ & $1.00 \pm 0.00$ & $0.25 \pm 0.43$ & $0.00 \pm 0.00$ \\
+ & Baseline Priority & $0.50 \pm 0.02$ & $0.50 \pm 0.02$ & $0.00 \pm 0.00$ & $0.00 \pm 0.00$ & $0.25 \pm 0.43$ & $0.00 \pm 0.00$ \\
+ & Proposed SOC-CoPilot & $0.50 \pm 0.02$ & $0.50 \pm 0.02$ & $0.00 \pm 0.00$ & $0.00 \pm 0.00$ & $0.25 \pm 0.43$ & $0.00 \pm 0.00$ \\
+\cmidrule{2-8}
+\multirow{3}{*}{\textbf{1.0}} & Baseline FIFO & $0.38 \pm 0.11$ & $0.49 \pm 0.02$ & $6.12 \pm 4.48$ & $12.74 \pm 6.89$ & $38.62 \pm 28.71$ & $0.00 \pm 0.00$ \\
+ & Baseline Priority & $\mathbf{0.46 \pm 0.02}$ & $0.48 \pm 0.02$ & $0.00 \pm 0.00$ & $0.00 \pm 0.00$ & $38.62 \pm 28.71$ & $0.00 \pm 0.00$ \\
+ & Proposed SOC-CoPilot & $0.45 \pm 0.02$ & $0.49 \pm 0.02$ & $0.00 \pm 0.00$ & $0.00 \pm 0.00$ & $\mathbf{12.00 \pm 7.79}$ & $26.62 \pm 21.23$ \\
+\cmidrule{2-8}
+\multirow{3}{*}{\textbf{1.5}} & Baseline FIFO & $0.00 \pm 0.00$ & $0.34 \pm 0.01$ & $102.56 \pm 7.80$ & $164.00 \pm 9.25$ & $1001.62 \pm 44.36$ & $0.00 \pm 0.00$ \\
+ & Baseline Priority & $\mathbf{0.38 \pm 0.01}$ & $0.39 \pm 0.01$ & $0.00 \pm 0.00$ & $0.12 \pm 0.33$ & $1001.62 \pm 44.36$ & $0.00 \pm 0.00$ \\
+ & Proposed SOC-CoPilot & $0.34 \pm 0.01$ & $\mathbf{0.40 \pm 0.01}$ & $0.00 \pm 0.00$ & $0.12 \pm 0.33$ & $\mathbf{826.75 \pm 46.57}$ & $174.88 \pm 10.89$ \\
+\midrule
+\multicolumn{8}{c}{\textit{Benchmark Prevalence Scenario: Attack Share $p = 0.681$}} \\
+\midrule
+\multirow{3}{*}{\textbf{1.5}} & Baseline FIFO & $0.00 \pm 0.00$ & $0.35 \pm 0.01$ & $99.88 \pm 4.65$ & $158.48 \pm 6.72$ & $970.25 \pm 57.18$ & $0.00 \pm 0.00$ \\
+ & Baseline Priority & $0.32 \pm 0.00$ & $0.35 \pm 0.00$ & $0.00 \pm 0.00$ & $12.05 \pm 9.02$ & $970.25 \pm 57.18$ & $0.00 \pm 0.00$ \\
+ & Proposed SOC-CoPilot & $0.32 \pm 0.00$ & $0.35 \pm 0.00$ & $0.00 \pm 0.00$ & $12.05 \pm 9.02$ & $\mathbf{868.12 \pm 51.45}$ & $102.12 \pm 12.13$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:queue_sim} reveals two critical insights:
+\begin{enumerate}
+    \item \textbf{Priority Ordering Eliminates Starvation:} Under heavy overload ($\text{Load } 1.5, p=0.10$), Baseline FIFO suffers catastrophic queue collapse, exhibiting a median high-risk wait of $102.56$ steps and zero timely investigations. Baseline Priority and Proposed both achieve a median high-risk wait of $\mathbf{0.00 \pm 0.00}$ steps. Thus, priority ordering alone is responsible for preventing latency degradation on critical threats.
+    \item \textbf{Adaptive Deferral Regulates Active Backlog Volume:} Proposed does not alter high-risk wait times relative to priority queuing; instead, its operational contribution is \textbf{backlog containment}. Under Load $1.5$ ($p=0.10$), active analyst queue depth drops from $1001.62$ to $\mathbf{826.75}$ (a $17.5\%$ reduction), safely storing $174.88$ medium-risk candidates in an aging holding pool until capacity recovers.
+\end{enumerate}
+
+\section{Scope and Limitations}
+Our experimental findings define clear operational boundaries:
+\begin{enumerate}
+    \item \textbf{Prevalence Discrepancy:} Real-world enterprise networks exhibit attack rates $<1\%$, whereas benchmark test data contains $68.1\%$ attacks. While our simulation validated the low-prevalence regime ($p=0.10$), production SOC calibration requires continuous baseline tuning.
+    \item \textbf{Unsupervised Detection Limits:} Flow-level anomaly detection fails to isolate stealthy reconnaissance and shellcode payloads. Anomaly models must operate as complementary filters alongside signature-based SIEM rules.
+    \item \textbf{Static Aging Parameters:} Deferral aging thresholds ($MAX\_DEFER=50$) are currently deterministic heuristics. Adaptive reinforcement learning could dynamically optimize aging schedules based on active shift rotations.
+\end{enumerate}
+
+\section{Conclusion and Future Work}
+SOC-CoPilot demonstrates that integrating real-time operational capacity into alert triage provides measurable resilience against alert fatigue. By utilizing train-only calibration and normal-baseline percentile scoring, our framework achieves an honest test ROC-AUC of $0.769 \pm 0.009$ on UNSW-NB15 while eliminating circular label leakage. Dynamic queue simulations prove that risk priority ordering is essential to eliminate high-risk investigation delays, while capacity-aware adaptive deferral successfully curtails active analyst queue volume by $17.5\%$ during severe surges.
+
+Future work will focus on integrating streaming message brokers (e.g., Apache Kafka) for continuous real-time queue ingestion and exploring reinforcement learning to dynamically modulate deferral boundaries.
+
+\section*{Acknowledgment}
+The authors express their sincere gratitude to their project supervisor, Dr.~Vandana Shakya, School of Computing Science and Engineering, VIT Bhopal University, for continuous technical mentorship and guidance throughout Project Exhibition-I.
+
+\begin{thebibliography}{00}
+
+\bibitem{sundaramurthy2015human}
+S.~C. Sundaramurthy, J.~McHugh, X.~S. Ou, S.~R. Rajagopalan, and M.~Wesch, ``A human capital model for mitigating security analyst burnout,'' in \emph{Proc. Symp. Usable Privacy Security (SOUPS)}, 2015, pp. 347--359.
+
+\bibitem{alahmadi2022perspectives}
+B.~A. Alahmadi, L.~Axon, and I.~Martinovic, ``99\% false positives: A qualitative study of SOC analysts' perspectives on security alarms,'' in \emph{Proc. USENIX Security Symp.}, 2022, pp. 2783--2800.
+
+\bibitem{sommer2010outside}
+R.~Sommer and V.~Paxson, ``Outside the closed world: On using machine learning for network intrusion detection,'' in \emph{Proc. IEEE Symp. Security Privacy}, 2010, pp. 305--316.
+
+\bibitem{shakya2017feature}
+V.~Shakya and R.~R.~S. Makwana, ``Feature selection based intrusion detection system using the combination of DBSCAN, K-Mean++ and SMO algorithms,'' in \emph{Proc. Int. Conf. Trends Electron. Informat. (ICEI)}, 2017, pp. 928--932.
+
+\bibitem{shakya2024pca}
+V.~Shakya, J.~Choudhary, and D.~P. Singh, ``Principal component analysis and deep learning-based traffic anomaly detection in WSN,'' in \emph{Proc. IEEE Int. Students' Conf. Elect., Electron. Comput. Sci. (SCEECS)}, 2024, pp. 1--6.
+
+\bibitem{shakya2026iwsar}
+V.~Shakya, ``IWSAR: Intelligent website security and anomaly response,'' in \emph{Proc. IEEE Int. Students' Conf. Elect., Electron. Comput. Sci. (SCEECS)}, 2026, pp. 1--6.
+
+\bibitem{tavallaee2009detailed}
+M.~Tavallaee, E.~Bagheri, W.~Lu, and A.~A. Ghorbani, ``A detailed analysis of the KDD CUP 99 data set,'' in \emph{Proc. IEEE CISDA}, 2009, pp. 1--6.
+
+\bibitem{moustafa2015unsw}
+N.~Moustafa and J.~Slay, ``UNSW-NB15: A comprehensive data set for network intrusion detection systems,'' in \emph{Proc. MilCIS}, 2015, pp. 1--6.
+
+\bibitem{moustafa2016evaluation}
+N.~Moustafa and J.~Slay, ``The evaluation of network anomaly detection systems: Statistical analysis of the UNSW-NB15 data set and the comparison with the KDD99 data set,'' \emph{Inf. Security J.: A Global Perspective}, vol.~25, no. 1--3, pp. 18--31, 2016.
+
+\bibitem{sharafaldin2018toward}
+I.~Sharafaldin, A.~H. Lashkari, and A.~A. Ghorbani, ``Toward generating a new intrusion detection dataset and intrusion traffic characterization,'' in \emph{Proc. ICISSP}, 2018, pp. 108--116.
+
+\bibitem{shakya2025enhancing}
+V.~Shakya, J.~Choudhary, and D.~P. Singh, ``Enhancing wireless sensor network security through machine learning-driven anomaly detection,'' in \emph{Proc. Int. Conf. Eng. Innov. Technol. (ICoEIT)}, 2025, pp. 1--6.
+
+\bibitem{shakya2025deep}
+V.~Shakya, J.~Choudhary, and D.~P. Singh, ``Deep learning based intrusion detection system for WSN,'' \emph{Procedia Comput. Sci.}, vol. 258, pp. 2101--2106, 2025.
+
+\bibitem{liu2008isolation}
+F.~T. Liu, K.~M. Ting, and Z.-H. Zhou, ``Isolation forest,'' in \emph{Proc. IEEE ICDM}, 2008, pp. 413--422.
+
+\bibitem{chandola2009anomaly}
+V.~Chandola, A.~Banerjee, and V.~Kumar, ``Anomaly detection: A survey,'' \emph{ACM Comput. Surveys}, vol.~41, no.~3, pp. 1--58, 2009.
+
+\bibitem{hassan2019nodoze}
+W.~U. Hassan \emph{et~al.}, ``NoDoze: Combatting threat alert fatigue with automated provenance triage,'' in \emph{Proc. NDSS}, 2019.
+
+\bibitem{arp2022dos}
+D.~Arp \emph{et~al.}, ``Dos and don'ts of machine learning in computer security,'' in \emph{Proc. USENIX Security Symp.}, 2022, pp. 3971--3988.
+
+\bibitem{kaufman2012leakage}
+S.~Kaufman, S.~Rosset, C.~Perlich, and O.~Stitelman, ``Leakage in data mining: Formulation, detection, and avoidance,'' \emph{ACM Trans. Knowl. Discovery Data}, vol.~6, no.~4, pp. 1--21, 2012.
+
+\end{thebibliography}
+
+\end{document}

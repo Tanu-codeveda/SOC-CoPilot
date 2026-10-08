@@ -41,9 +41,9 @@ directly. Specifically, it:
 4. Separates metadata (`id`, `attack_cat`, `label`) from model features, so
    the ground-truth label is never accidentally used as a training feature
 5. Encodes categorical features (`proto`, `service`, `state`) into numeric
-   form using label encoding
+   form using `OrdinalEncoder` (with unseen categories mapped to `-1`)
 6. Scales all numeric feature columns using `StandardScaler` (mean 0,
-   std 1), so no single feature dominates due to raw scale
+   std 1) calibrated strictly on the training set, so no single feature dominates due to raw scale
 7. Renames columns to the shared project schema: `id` → `alert_id`,
    `attack_cat` → `event_type`
 8. Saves the processed output and a preprocessing statistics JSON
